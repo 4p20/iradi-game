@@ -1,0 +1,30 @@
+{
+  "name": "iradi-game",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "build:shared": "npm run build --workspace=@iradi/shared",
+    "build:client": "npm run build --workspace=@iradi/client",
+    "build:server": "npm run build --workspace=@iradi/server",
+    "build": "npm run build:shared && npm run build:client && npm run build:server",
+    "start": "node server/dist/index.js",
+    "dev:server": "npm run dev --workspace=@iradi/server",
+    "dev:client": "npm run dev --workspace=@iradi/client",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "vitest run",
+    "stress": "node scripts/stress-test.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.5"
+  }
+}

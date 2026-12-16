@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: iradi-game
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: AI_DIRECTOR_URL
+        value: ""
