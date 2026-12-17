@@ -1,37 +1,45 @@
-# IRADI (إيرادي) — Luxury Fintech & High-Craft UI Skill (Anti-AI-Slop)
+# IRADI (إيرادي) — 3D Indie Boardroom Comedy Sim & Physical Paper Desk Rules
 
-You are a Staff Design Engineer crafting **"إيرادي | IRADI"** (Saudi Supply Chain & Enterprise Financial Simulation).
-Your aesthetic benchmark is **Stripe + Linear + Robinhood Legend + Modern Saudi Private Banking** — ultra-crisp, tactile, high-contrast, dark editorial minimalism. It must not look like a generic AI-generated Tailwind template.
+You are a Senior Game UI/UX Director & 3D Creative Engineer building **"إيرادي | IRADI"** — a hilarious, tactile, lightweight **First-Person 3D Boardroom Strategy Game** inspired by **Schedule I**, **Guilty as Sock**, and **Liar's Bar**.
 
-## 1. STRICT ANTI-AI-SLOP BAN LIST
-- **ZERO emojis** anywhere in the UI. Use `lucide-react` (`strokeWidth={1.6}`, `size={18}`) exclusively.
-- **ZERO cliché AI colors:** No neon purple/indigo gradients, no glowing cyan blobs, no loud rainbow badges.
-- **ZERO repetitive card grids:** Use asymmetric **Bento layouts**, clean hairline dividers (`border-white/[0.07]`), and slide-up bottom sheets/drawers for secondary breakdowns.
-- **ZERO native `<input type="range">`**: Build precision custom sliders with subtle ruler tick marks, tactile gold/emerald fill tracks, and `44px+` thumb hit zones.
-- **ZERO broken Arabic RTL:** Use ONLY logical Tailwind classes (`ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`, `text-start`). Never physical `ml-/mr-/left-/right-`.
+## 1. HARD BANS (ZERO AI SLOP)
+- **NO Dark SaaS Admin Panels:** Never use `#09090B`, `#111114`, `#18181B`, neon glows, purple gradients, or glassmorphic translucent tech cards.
+- **NO Emojis Anywhere:** Zero Unicode emojis in UI copy, speech bubbles, badges, buttons, or source comments.
+- **STRICT ARABIC RTL TYPOGRAPHY RULE:**
+  - NEVER apply `tracking-*`, `letter-spacing`, or `font-mono` to ANY Arabic text, heading, button, badge, or input placeholder (letter-spacing breaks Arabic cursive connections).
+  - Always enforce `tracking-normal` on all Arabic elements.
+  - Use `font-mono dir="ltr" tabular-nums` ONLY on pure numeric spans (digits, room codes, percentages). Keep Arabic unit words (`ر.س`, `وحدة`, `الجولة`) outside `font-mono` in `font-sans tracking-normal`.
+  - For LTR code inputs (such as Room Code), use pure Latin placeholders (`IR4821`) — never Arabic text inside a `font-mono` or `tracking-*` input.
 
-## 2. SIGNATURE "إيرادي | IRADI" VISUAL SYSTEM
-- **Palette (Obsidian & Sovereign Gold):**
-  - Background Canvas: `#09090B` (Deep Carbon) with a subtle `2.5%` inline SVG film-grain noise texture + faint top-center radial spotlight (`rgba(226, 183, 91, 0.06)`).
-  - Elevated Surfaces: `#111114` and `#18181B`, razor-thin `1px` borders (`rgba(255,255,255,0.08)`) and top-edge inner highlight (`shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]`).
-  - Brand Primary: **Sovereign Gold `#E2B75B`** (IRADI identity, key levers, active selections).
-  - Semantic Financial Colors: Profit/Approved `#10B981`, Warning/Pending `#F59E0B`, Deficit/Block `#EF4444`.
-  - Department Accents (subtle dot + hairline only): Finance `#E2B75B`, Supply Chain `#38BDF8`, Sales & Marketing `#F59E0B`, Procurement `#A78BFA`.
-- **Custom Inline SVG Logo (`<IradiLogo />`):**
-  - Minimalist geometric monogram: three sleek ascending revenue bars/chevrons forming an abstract stylized Arabic "إ" silhouette in a subtle `#E2B75B` to `#F3D58D` metallic gradient, paired with bold Arabic **إيرادي** and tracked uppercase `IRADI`.
-- **Editorial Typography:**
-  - Load `IBM Plex Sans Arabic` (400, 500, 600, 700) + `JetBrains Mono` for all financial figures.
-  - Enforce `tabular-nums` on every number, percentage, and timer. Display Hero Cash / Profit at large confident scale (`text-3xl sm:text-4xl font-semibold tracking-tight`).
+## 2. TYPOGRAPHY
+- **Display / Headers / Rubber Stamps:** `Readex Pro` (weights 600, 700), `tracking-normal`.
+- **Body / Printed Memos / Forms:** `Cairo` (weights 500, 600, 700, 800), `tracking-normal`.
+- **LTR Numeric Readouts Only:** `JetBrains Mono` (weights 500, 600, 700), `dir="ltr" tabular-nums`.
 
-## 3. STUDIO MOTION & TACTILE GAME FEEL
-- **Physics Springs (`framer-motion`):** Crisp spring physics (`type: "spring", stiffness: 380, damping: 30`).
-- **Rolling Financial Numbers:** Animate live cash, margin, and trial-balance changes smoothly (rolling ticker counter via `@number-flow/react` or Framer Motion spring counter).
-- **Live Ripple Feedback:** When a teammate changes a lever that shifts your screen's KPI, highlight ONLY that metric's border with a brief `500ms` gold/red pulse + floating pill toast at the top.
-- **Mobile Thumb Ergonomics:** Sticky frosted-glass (`backdrop-blur-xl bg-[#09090B]/80`) top telemetry strip + sticky bottom approval action dock for effortless one-handed use.
-- **Subtle Web Audio Tactile Feedback:** Synthesize whisper-quiet mechanical detent clicks on slider steps and a clean harmonic chime when all 4 departments lock consensus (with a mute button in header; zero external MP3 files).
+## 3. 3D BOARDROOM ART DIRECTION (VANILLA THREE.JS)
+- **Engine:** Pure `three` inside React (`BoardroomScene3D.ts` wrapped in `<BoardroomViewport />`). Never use `@react-three/fiber`.
+- **Mobile GPU Budget:** `Math.min(window.devicePixelRatio || 1, 1.5)`, clean `ResizeObserver`, and full geometry/material/texture/renderer disposal on unmount.
+- **Stylized Chunky Low-Poly Materials:** Use `MeshStandardMaterial({ roughness: 0.82, metalness: 0.05, flatShading: true })` for intentional chunky *Schedule I*-style silhouettes.
+- **Warm Moody Office Lighting:** `HemisphereLight` + warm sunlit `DirectionalLight` through Venetian window blinds + soft overhead pendant `PointLight` over a warm oak conference table (`5.4 × 3.0`) with coffee mugs, scattered paper stacks, sticky notes, gavel, and hanging whiteboard.
+- **4 Expressive Low-Poly Characters:** Pear/capsule-bodied corporate characters with oversized rounded heads, big white eyeballs with dynamically tracking pupils, hinged floating eyebrows, 3D sweat drops, and rubber stamp props:
+  - **المالية (Finance):** Forest-green suit (`#1B5E3A`), round gold glasses, gold tie, desk calculator.
+  - **سلاسل الإمداد (Supply Chain):** Cobalt-blue reflective vest (`#1D4ED8`), safety helmet on table, walkie-talkie.
+  - **المبيعات والتسويق (Sales & Marketing):** Brick-red jacket (`#B9382C`), hair tuft, headset mic, iced coffee cup.
+  - **المشتريات (Procurement):** Mustard-ochre waistcoat (`#B8860B`), slicked hair, clipboard & brass seal.
+- **7 Animation States:** `EMPTY_SEAT`, `IDLE`, `WRITING`, `TABLE_SLAM` (with camera shake & bouncing mugs), `PANIC_SWEAT` (with teammates staring directly at the culprit), `STAMP_APPROVE`, and `CELEBRATE`.
 
-## 4. EXECUTIVE DATA VISUALIZATION (13 METRICS)
-- Replace plain tables with **Bloomberg-style visual strips**:
-  - Dual comparison bars (`المخطط الاسمي` vs `الفعلي`) with crisp variance pills (`+4.2%` / `-6.8%`).
-  - Interactive **Profit Margin Bridge (Waterfall)** showing how Spoilage (التلف), Waste (الهدر), Interest (الفوائد), and Supplier Discounts (خصومات الموردين) turn Nominal Margin into Actual Margin.
-  - Clean **Department Trial Balance (ميزان المراجعة)** ledger with utilization progress bars.
+## 4. TACTILE PHYSICAL PAPER DESK UI (BOTTOM 58% OF MOBILE)
+- **Palette:**
+  - Desk Blotter Surface: `#ECE4D5`
+  - Printed Office Forms / Memo Cards: `#FFFDF7`
+  - Aged Newsprint (Round Results): `#F5EFE2`
+  - Manila Folder Tabs: `#E8D7B4` / `#F3E7CE`
+  - Sticky Note HUD: `#FEF08A` / `#FEF3C7`
+  - Oak Trim & Dividers: `#5C3A21` / `#8B5A2B`
+  - Ink Borders & Hard Print Shadows: `border-2 border-[#1C1917]` + `shadow-[3px_3px_0px_#1C1917]`
+  - Rubber Stamp Actions: `active:translate-y-[3px] active:shadow-none transition-all`
+- **Physical Controls:** Mechanical desk levers/sliders with ruler ticks, stamp-style segmented choice cards, clipped yellow sticky-note HUD, floating quick table emote strip (`هبِد الطاولة` / `اعترض!` / `استعجلوا`), and heavy bottom wooden stamp dock (`اختم واعتمد الخطة`).
+- **Two-Stage Results Reveal:** Printed newspaper front page (**"جريدة إيرادي الاقتصادية"**) with big stamped Net Profit / Cash + Nominal vs Actual print bars, plus an expandable Manila folder tab (**"افتح كشف الـ 13 معيار وميزان المراجعة"**) for full accounting tables.
+
+## 5. PROCEDURAL WEB AUDIO FOLEY
+- Zero external MP3s; synthesize paper rustles, calculator clicks, pen scratches, wooden table slams, heavy two-part rubber stamps, objection pops, cash register chimes, and courtroom gavel double-knocks via Web Audio API (`soundEngine.ts`).

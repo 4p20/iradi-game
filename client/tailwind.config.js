@@ -1,22 +1,31 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  darkMode: 'class',
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"IBM Plex Sans Arabic"', 'system-ui', 'sans-serif'],
+        display: ['"Readex Pro"', '"Cairo"', 'system-ui', 'sans-serif'],
+        sans: ['"Cairo"', 'system-ui', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
       },
       colors: {
-        obsidian: {
-          canvas: '#09090B',
-          surface: '#111114',
-          elevated: '#18181B',
+        desk: {
+          blotter: '#ECE4D5',
+          paper: '#FFFDF7',
+          newsprint: '#F5EFE2',
+          manila: '#E8D7B4',
+          sticky: '#FEF08A',
+          oak: '#5C3A21',
+          oakLight: '#8B5A2B',
+          ink: '#1C1917',
+          muted: '#57534E',
         },
-        gold: {
-          DEFAULT: '#E2B75B',
-          light: '#F3D58D',
+        stamp: {
+          green: '#15803D',
+          red: '#B91C1C',
+          amber: '#B45309',
+          blue: '#1D4ED8',
+          ochre: '#B8860B',
         },
       },
     },

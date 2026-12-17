@@ -1,5 +1,5 @@
 import { DEPARTMENT_ORDER, type DepartmentRole, type DepartmentTrialBalance } from '@iradi/shared';
-import { DEPT_META, formatPct, formatSar } from '../../lib/format';
+import { DEPT_META, formatNumeric, formatPct } from '../../lib/format';
 
 interface TrialBalanceLedgerProps {
   balances: Record<DepartmentRole, DepartmentTrialBalance>;
@@ -7,19 +7,17 @@ interface TrialBalanceLedgerProps {
 
 export function TrialBalanceLedger({ balances }: TrialBalanceLedgerProps) {
   return (
-    <section className="iradi-surface rounded-2xl p-4">
-      <div className="mb-3 flex items-center justify-between border-b border-white/[0.07] pb-2.5">
-        <div>
-          <h3 className="text-xs font-bold text-zinc-100">
-            ميزان المراجعة والأداء حسب الإدارة
-          </h3>
-          <p className="mt-0.5 text-[10px] text-zinc-400">
-            المؤشرات 5، 6، 7: التكاليف المقررة بالميزانية مقابل التكاليف الفعلية والانحراف
-          </p>
-        </div>
+    <section className="paper-card rounded-2xl p-4">
+      <div className="mb-3 border-b-2 border-[#1C1917]/15 pb-2.5">
+        <h3 className="font-display text-xs font-bold tracking-normal text-[#1C1917]">
+          ميزان المراجعة والأداء حسب الإدارة
+        </h3>
+        <p className="mt-0.5 font-sans text-[10px] font-medium tracking-normal text-[#57534E]">
+          المؤشرات 5، 6، 7: التكاليف المقررة بالميزانية مقابل التكاليف الفعلية والانحراف
+        </p>
       </div>
 
-      <div className="divide-y divide-white/[0.06]">
+      <div className="divide-y-2 divide-dashed divide-[#1C1917]/15">
         {DEPARTMENT_ORDER.map((dept) => {
           const item = balances[dept];
           const meta = DEPT_META[dept];
@@ -30,58 +28,79 @@ export function TrialBalanceLedger({ balances }: TrialBalanceLedgerProps) {
             <div key={dept} className="py-3 first:pt-0 last:pb-0">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className={`h-2 w-2 rounded-full ${meta.dotClass}`} />
-                  <span className="text-xs font-bold text-zinc-100">{item.labelAr}</span>
+                  <span
+                    className="h-2.5 w-2.5 rounded-full border border-[#1C1917]"
+                    style={{ backgroundColor: meta.accentHex }}
+                  />
+                  <span className="font-sans text-xs font-bold tracking-normal text-[#1C1917]">
+                    {item.labelAr}
+                  </span>
                 </div>
                 <span
-                  className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                  className={`rounded-md border-2 border-[#1C1917] px-2 py-0.5 font-sans text-[10px] font-bold tracking-normal ${
                     item.efficiencyRating === 'تجاوز الميزانية'
-                      ? 'border-red-500/35 bg-red-500/10 text-red-300'
+                      ? 'bg-[#FEE2E2] text-[#7F1D1D]'
                       : item.efficiencyRating === 'ممتاز'
-                        ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
-                        : 'border-[#E2B75B]/35 bg-[#E2B75B]/10 text-[#F3D58D]'
+                        ? 'bg-[#BBF7D0] text-[#14532D]'
+                        : 'bg-[#FEF08A] text-[#1C1917]'
                   }`}
                 >
-                  {item.efficiencyRating} ({item.efficiencyScore}%)
+                  {item.efficiencyRating}{' '}
+                  <span dir="ltr" className="font-mono tabular-nums">
+                    ({item.efficiencyScore}%)
+                  </span>
                 </span>
               </div>
 
               <div className="mt-2 grid grid-cols-3 gap-2 text-[11px]">
-                <div>
-                  <span className="block text-[10px] text-zinc-500">الميزانية المقررة</span>
-                  <span className="font-mono font-medium tabular-nums text-zinc-300">
-                    {formatSar(item.budgetedCostSar)}
+                <div className="rounded-lg bg-[#FAF5E8] p-2">
+                  <span className="block font-sans text-[10px] font-bold tracking-normal text-[#57534E]">
+                    الميزانية المقررة
+                  </span>
+                  <span className="inline-flex items-baseline gap-1 font-bold text-[#1C1917]">
+                    <span dir="ltr" className="font-mono tabular-nums">
+                      {formatNumeric(item.budgetedCostSar)}
+                    </span>
+                    <span className="font-sans text-[10px] tracking-normal text-[#57534E]">ر.س</span>
                   </span>
                 </div>
-                <div>
-                  <span className="block text-[10px] text-zinc-500">التكلفة الفعلية</span>
-                  <span className="font-mono font-semibold tabular-nums text-zinc-100">
-                    {formatSar(item.actualCostSar)}
+                <div className="rounded-lg bg-[#FAF5E8] p-2">
+                  <span className="block font-sans text-[10px] font-bold tracking-normal text-[#57534E]">
+                    التكلفة الفعلية
+                  </span>
+                  <span className="inline-flex items-baseline gap-1 font-bold text-[#1C1917]">
+                    <span dir="ltr" className="font-mono tabular-nums">
+                      {formatNumeric(item.actualCostSar)}
+                    </span>
+                    <span className="font-sans text-[10px] tracking-normal text-[#57534E]">ر.س</span>
                   </span>
                 </div>
-                <div className="text-end">
-                  <span className="block text-[10px] text-zinc-500">الانحراف</span>
+                <div className="rounded-lg bg-[#FAF5E8] p-2 text-end">
+                  <span className="block font-sans text-[10px] font-bold tracking-normal text-[#57534E]">
+                    الانحراف
+                  </span>
                   <span
-                    className={`font-mono font-semibold tabular-nums ${
-                      overBudget ? 'text-red-400' : 'text-emerald-400'
+                    className={`inline-flex items-baseline gap-1 font-bold ${
+                      overBudget ? 'text-[#B91C1C]' : 'text-[#15803D]'
                     }`}
                   >
-                    {overBudget ? '+' : ''}
-                    {formatSar(item.varianceSar)}
+                    <span dir="ltr" className="font-mono tabular-nums">
+                      {overBudget ? '+' : ''}
+                      {formatNumeric(item.varianceSar)}
+                    </span>
+                    <span className="font-sans text-[10px] tracking-normal">ر.س</span>
                   </span>
                 </div>
               </div>
 
               <div className="mt-2 flex items-center gap-2">
-                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-800">
+                <div className="h-2.5 flex-1 overflow-hidden rounded-full border border-[#1C1917] bg-[#E8D7B4]">
                   <div
-                    className={`h-full rounded-full ${
-                      overBudget ? 'bg-red-500' : 'bg-[#E2B75B]'
-                    }`}
+                    className={`h-full ${overBudget ? 'bg-[#B91C1C]' : 'bg-[#1B5E3A]'}`}
                     style={{ width: `${utilBarWidth}%` }}
                   />
                 </div>
-                <span className="w-12 text-end font-mono text-[10px] tabular-nums text-zinc-400">
+                <span dir="ltr" className="w-12 text-end font-mono text-[10px] font-bold tabular-nums text-[#57534E]">
                   {formatPct(item.utilizationPct, 0)}
                 </span>
               </div>

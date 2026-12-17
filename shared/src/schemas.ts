@@ -109,41 +109,75 @@ export const AiDirectorResponseSchema = z.object({
   privateChallenge: PrivateChallengeSchema,
 });
 
-export const CreateRoomPayloadSchema = z.object({
-  pin: z.string().trim().min(3).max(12),
-  roomCode: z.string().trim().min(1).max(12).optional(),
+export const NicknameSchema = z.string().trim().min(2).max(16);
+export const PlayerIdSchema = z.string().trim().min(8).max(64);
+export const RoomCodeSchema = z.string().trim().min(4).max(12);
+
+const BaseRoomSettingsSchema = z.object({
+  roomName: z.string().trim().min(2).max(40),
+  visibility: z.enum(['public', 'private']),
+  gameMode: z.enum(['single_table', 'multi_company']),
+  companyCount: z.number().int().min(1).max(4),
+  fillWithBots: z.boolean(),
+  roundDurationMinutes: z.union([z.literal(2), z.literal(3), z.literal(4), z.literal(6), z.literal(8)]),
+  totalRounds: z.union([z.literal(3), z.literal(5), z.literal(6), z.literal(8)]),
+  difficulty: z.enum(['easy', 'balanced', 'challenge']),
+  eventIntensity: z.enum(['calm', 'normal', 'chaotic']),
 });
 
-export const JoinRoomPayloadSchema = z.object({
-  roomCode: z.string().trim().min(1).max(12),
+export const RoomSettingsSchema = BaseRoomSettingsSchema.extend({
+  eventIntensity: z.enum(['calm', 'normal', 'chaotic']).default('normal'),
+});
+
+export const PartialRoomSettingsSchema = BaseRoomSettingsSchema.partial();
+
+export const LobbyChatPayloadSchema = z.object({
+  text: z.string().trim().min(1).max(180),
+});
+
+export const TransferHostPayloadSchema = z.object({
+  targetPlayerId: PlayerIdSchema,
+});
+
+export const QuickPlayPayloadSchema = z.object({
+  playerId: PlayerIdSchema,
+  nickname: NicknameSchema,
+});
+
+export const CreatePublicRoomPayloadSchema = z.object({
+  playerId: PlayerIdSchema,
+  nickname: NicknameSchema,
+  settings: RoomSettingsSchema,
+});
+
+export const JoinPublicRoomPayloadSchema = z.object({
+  roomCode: RoomCodeSchema,
+  playerId: PlayerIdSchema,
+  nickname: NicknameSchema,
+});
+
+export const ClaimSeatPayloadSchema = z.object({
   teamId: z.string().trim().min(1).max(32),
-  teamName: z.string().trim().min(1).max(40).optional(),
   role: DepartmentRoleSchema,
-  playerToken: z.string().trim().min(8).max(64).optional(),
+});
+
+export const ToggleReadyPayloadSchema = z.object({
+  ready: z.boolean(),
+});
+
+export const UpdateRoomSettingsPayloadSchema = z.object({
+  settings: PartialRoomSettingsSchema,
+});
+
+export const KickPlayerPayloadSchema = z.object({
+  targetPlayerId: PlayerIdSchema,
 });
 
 export const ToggleApprovalPayloadSchema = z.object({
   approved: z.boolean(),
 });
 
-export const GmAuthPayloadSchema = z.object({
-  roomCode: z.string().trim().min(1).max(12),
-  pin: z.string().trim().min(3).max(12),
-});
-
-export const GmUpdateAiUrlPayloadSchema = z.object({
-  roomCode: z.string().trim().min(1).max(12),
-  pin: z.string().trim().min(3).max(12),
-  aiDirectorUrl: z.string().trim().max(300),
-});
-
-export const GmRoomActionPayloadSchema = z.object({
-  roomCode: z.string().trim().min(1).max(12),
-  pin: z.string().trim().min(3).max(12),
-});
-
-export const GmSpawnSoloTestPayloadSchema = z.object({
-  roomCode: z.string().trim().min(1).max(12),
-  pin: z.string().trim().min(3).max(12),
-  teamName: z.string().trim().min(1).max(40).optional(),
+export const TeamEmotePayloadSchema = z.object({
+  kind: z.enum(['slam', 'objection', 'hurry']),
+  textAr: z.string().trim().max(60).optional(),
 });

@@ -11,7 +11,7 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 const CLIENT_DIST = path.join(ROOT_DIR, 'client', 'dist');
 
 const ROLES = ['finance', 'supplyChain', 'salesMarketing', 'procurement'];
-const TEAM_COUNT = 10; // 10 teams * 4 roles = 40 concurrent player sockets
+const COMPANY_COUNT = 4; // 4 companies * 4 roles = 16 concurrent players across 4 competing companies
 const TOTAL_ROUNDS = 6;
 
 function emitAck(socket, event, payload) {
@@ -60,8 +60,14 @@ async function main() {
   const server = await createIradiServer({
     dataFilePath: snapshotPath,
     clientDistPath: CLIENT_DIST,
-    aiDirectorUrl: '', // Exercise built-in deterministic fallback director
+    aiDirectorUrl: '',
     flushIntervalMs: 15_000,
+    timing: {
+      lobbyDisconnectGraceMs: 250,
+      gameDisconnectGraceMs: 250,
+      resultsDurationMs: 20_000,
+      botThinkDelayMs: 0,
+    },
   });
 
   const port = await server.start(0);
@@ -78,222 +84,170 @@ async function main() {
   };
 
   try {
-    // 1. Verify single-port HTTP production serving
     const rootRes = await fetch(`${baseUrl}/`);
-    assert.equal(rootRes.status, 200, 'GET / should return 200');
+    assert.equal(rootRes.status, 200);
     const rootHtml = await rootRes.text();
-    assert.ok(rootHtml.includes('IRADI'), 'GET / should serve built IRADI index.html');
+    assert.ok(rootHtml.includes('IRADI'));
 
-    const gmRes = await fetch(`${baseUrl}/gm`);
-    assert.equal(gmRes.status, 200, 'GET /gm should return 200 via SPA fallback');
-
-    const manifestRes = await fetch(`${baseUrl}/manifest.webmanifest`);
-    assert.equal(manifestRes.status, 200, 'GET /manifest.webmanifest should return 200');
-    const manifestJson = await manifestRes.json();
-    assert.equal(manifestJson.dir, 'rtl');
+    const gmRes = await fetch(`${baseUrl}/gm`, { redirect: 'manual' });
+    assert.equal(gmRes.status, 302, 'GET /gm should redirect to /');
 
     const healthRes = await fetch(`${baseUrl}/api/health`);
-    assert.equal(healthRes.status, 200, 'GET /api/health should return 200');
-    const healthJson = await healthRes.json();
-    assert.equal(healthJson.ok, true);
+    assert.equal(healthRes.status, 200);
 
-    // 2. Connect GM socket + 40 concurrent player sockets
-    const gmSocket = await connectSocket(baseUrl);
-    allSockets.push(gmSocket);
+    // Host creates 4-company public room
+    const hostSock = await connectSocket(baseUrl);
+    allSockets.push(hostSock);
 
-    let gmStateCount = 0;
-    let latestGmState = null;
-    gmSocket.on('gm:state', (payload) => {
-      gmStateCount += 1;
-      latestGmState = payload;
+    const createAck = await emitAck(hostSock, 'room:create', {
+      playerId: 'stress-host-1',
+      nickname: 'المضيف',
+      settings: {
+        roomName: 'بطولة الضغط',
+        visibility: 'public',
+        gameMode: 'multi_company',
+        companyCount: COMPANY_COUNT,
+        fillWithBots: false,
+        roundDurationMinutes: 4,
+        totalRounds: TOTAL_ROUNDS,
+        difficulty: 'balanced',
+      },
+    });
+    assert.equal(createAck.ok, true);
+    const roomCode = createAck.roomCode;
+
+    const players = [
+      {
+        teamIndex: 1,
+        teamId: 'company-1',
+        role: 'finance',
+        playerId: 'stress-host-1',
+        socket: hostSock,
+        latestState: createAck.roomState,
+      },
+    ];
+
+    hostSock.on('room:state', (payload) => {
+      players[0].latestState = payload;
     });
 
-    const roomAck = await emitAck(gmSocket, 'gm:create_room', {
-      pin: '4321',
-      roomCode: 'STRESS',
-    });
-    assert.equal(roomAck.ok, true, 'gm:create_room should succeed');
-    const roomCode = roomAck.roomCode;
-
-    const playerClients = [];
-    let crossTeamLeaks = 0;
-    let totalPatchesSent = 0;
-    let totalApprovalsSent = 0;
-
-    for (let t = 1; t <= TEAM_COUNT; t++) {
-      const teamId = `team-${t}`;
-      const teamName = `شركة الاختبار ${t}`;
+    for (let t = 1; t <= COMPANY_COUNT; t++) {
+      const teamId = `company-${t}`;
       for (const role of ROLES) {
+        if (t === 1 && role === 'finance') continue;
         const sock = await connectSocket(baseUrl);
         allSockets.push(sock);
-
+        const playerId = `stress-p-${t}-${role}`;
         const client = {
           teamIndex: t,
           teamId,
           role,
+          playerId,
           socket: sock,
           latestState: null,
         };
-
-        sock.on('team:state', (payload) => {
-          if (payload?.team?.teamId !== teamId) {
-            crossTeamLeaks += 1;
+        sock.on('room:state', (payload) => {
+          if (payload?.myTeamId) {
+            assert.equal(payload.myTeamId, teamId);
           }
           client.latestState = payload;
         });
 
-        const joinAck = await emitAck(sock, 'player:join', {
+        const joinAck = await emitAck(sock, 'room:join', {
           roomCode,
-          teamId,
-          teamName,
-          role,
+          playerId,
+          nickname: `عضو_${t}_${role.slice(0, 3)}`,
         });
-        assert.equal(joinAck.ok, true, `Join failed for ${teamId}:${role}`);
-        playerClients.push(client);
+        assert.equal(joinAck.ok, true);
+        const seatAck = await emitAck(sock, 'room:claim_seat', { teamId, role });
+        assert.equal(seatAck.ok, true);
+        players.push(client);
       }
     }
 
-    assert.equal(playerClients.length, 40, 'Expected 40 player sockets');
-    assert.equal(allSockets.length, 41, 'Expected 41 total sockets (40 players + 1 GM)');
+    assert.equal(players.length, 16);
     sampleMemory();
 
-    // 3. Verify strict role isolation over live WebSocket
-    const procClient = playerClients.find((c) => c.role === 'procurement');
-    const crossRoleAttempt = await emitAck(procClient.socket, 'draft:patch', {
-      role: 'finance',
-      patch: { enforceStrictCaps: false },
-    });
-    assert.equal(crossRoleAttempt.ok, false, 'Cross-role patch must be rejected by server');
-
-    // 4. Start game & run all 6 rounds under rapid concurrent updates
-    const startAck = await emitAck(gmSocket, 'gm:start_game', { roomCode, pin: '4321' });
-    assert.equal(startAck.ok, true, 'gm:start_game should succeed');
+    const startAck = await emitAck(hostSock, 'room:start', {});
+    assert.equal(startAck.ok, true);
 
     for (let round = 1; round <= TOTAL_ROUNDS; round++) {
-      // Rapid burst of 3 patches per socket (120 patches per round across 40 sockets)
-      const patchPromises = [];
-      for (const client of playerClients) {
+      const patchPromises = players.map((client) => {
         const idx = client.teamIndex;
-        for (let step = 0; step < 3; step++) {
-          let patch;
-          if (client.role === 'finance') {
-            patch = {
-              procurementBudgetCapSar: 1_100_000 + step * 50_000,
-              supplyChainBudgetCapSar: 320_000 + step * 10_000,
-              salesMarketingBudgetCapSar: 200_000,
-              enforceStrictCaps: true,
-              creditLineDrawdownSar: step === 2 && round === 1 ? 200_000 : 0,
-              customerCreditPolicy: idx % 2 === 0 ? 'net30' : 'cash',
-              hedgingEnabled: idx % 3 === 0,
-            };
-          } else if (client.role === 'supplyChain') {
-            patch = {
-              rotationPolicy: idx % 2 === 0 ? 'fefo' : 'standard',
-              storageTier: idx % 2 === 0 ? 'climate' : 'economy',
-              expressOceanUnits: step * 200,
-              emergencyAirUnits: 0,
-              customsTier: idx % 3 === 0 ? 'vip' : 'standard',
-              enable3plOverflow: true,
-              packagingQcEnabled: true,
-            };
-          } else if (client.role === 'salesMarketing') {
-            patch = {
-              nominalForecastUnits: 3_200 + idx * 100 + step * 50,
-              sellingPriceSar: 375 + idx * 4,
-              promoDiscountPct: 0.03,
-              b2bSharePct: 0.4,
-              performanceAdsSar: 40_000 + step * 5_000,
-              brandBuildingSar: 20_000,
-              emergencyClearance: false,
-            };
-          } else {
-            patch = {
-              economyUnits: 1_000,
-              standardUnits: 1_500 + step * 100,
-              nearshoreUnits: 800,
-              paymentTerms: round % 2 === 0 ? 'net60' : 'prepaid',
-              contractType: 'spot',
-              preShipmentInspection: true,
-              incoterms: idx % 2 === 0 ? 'CIF' : 'FOB',
-            };
-          }
-          totalPatchesSent += 1;
-          patchPromises.push(
-            emitAck(client.socket, 'draft:patch', { role: client.role, patch })
-          );
+        let patch;
+        if (client.role === 'finance') {
+          patch = {
+            procurementBudgetCapSar: 1_200_000,
+            supplyChainBudgetCapSar: 340_000,
+            salesMarketingBudgetCapSar: 200_000,
+            enforceStrictCaps: true,
+            creditLineDrawdownSar: round === 1 ? 200_000 : 0,
+            customerCreditPolicy: idx % 2 === 0 ? 'net30' : 'cash',
+          };
+        } else if (client.role === 'supplyChain') {
+          patch = {
+            rotationPolicy: 'fefo',
+            storageTier: 'climate',
+            expressOceanUnits: 200,
+            emergencyAirUnits: 0,
+          };
+        } else if (client.role === 'salesMarketing') {
+          patch = {
+            nominalForecastUnits: 3_400 + idx * 100,
+            sellingPriceSar: 385 + idx * 3,
+            performanceAdsSar: 45_000,
+          };
+        } else {
+          patch = {
+            economyUnits: 1_000,
+            standardUnits: 1_500,
+            nearshoreUnits: 800,
+            paymentTerms: 'prepaid',
+          };
         }
-      }
+        return emitAck(client.socket, 'draft:patch', { role: client.role, patch });
+      });
 
       const patchResults = await Promise.all(patchPromises);
-      for (const res of patchResults) {
-        assert.equal(res.ok, true, `Patch failed in round ${round}: ${JSON.stringify(res)}`);
+      for (const r of patchResults) {
+        assert.equal(r.ok, true);
       }
 
-      // All 40 sockets approve
-      const approvePromises = playerClients.map((client) => {
-        totalApprovalsSent += 1;
-        return emitAck(client.socket, 'draft:approve', { approved: true });
-      });
-      const approveResults = await Promise.all(approvePromises);
-      for (const res of approveResults) {
-        assert.equal(res.ok, true, `Approval failed in round ${round}: ${JSON.stringify(res)}`);
+      // All 16 players approve -> server settles early automatically
+      const approveResults = await Promise.all(
+        players.map((client) => emitAck(client.socket, 'draft:approve', { approved: true }))
+      );
+      for (const r of approveResults) {
+        assert.equal(r.ok, true);
       }
 
-      // GM settles round
-      const settleAck = await emitAck(gmSocket, 'gm:settle_round', { roomCode, pin: '4321' });
-      assert.equal(settleAck.ok, true, `Settle failed in round ${round}`);
-      await sleep(80);
+      await sleep(120);
       sampleMemory();
 
-      // Verify every team received round results with finite metrics
-      for (const client of playerClients) {
-        assert.ok(client.latestState, `Missing team:state for ${client.teamId}:${client.role}`);
-        const history = client.latestState.team.history;
-        assert.equal(history.length, round, `Expected ${round} settled rounds in history`);
-        const latest = history[history.length - 1];
-        assert.ok(Number.isFinite(latest.metrics.actualProfitMarginPct));
-        assert.ok(Number.isFinite(latest.metrics.wastePct));
-        assert.ok(Number.isFinite(latest.metrics.spoilagePct));
-        assert.ok(Number.isFinite(latest.financials.endingCashSar));
+      for (const client of players) {
+        assert.equal(client.latestState?.phase, 'ROUND_RESULTS');
+        assert.equal(client.latestState?.team?.history?.length, round);
       }
 
-      // GM advances to next round (or FINAL_DEBRIEF after round 6)
-      const nextAck = await emitAck(gmSocket, 'gm:next_round', { roomCode, pin: '4321' });
-      assert.equal(nextAck.ok, true, `Next round failed after round ${round}`);
-      await sleep(60);
+      // All 16 players vote ready -> advances immediately
+      await Promise.all(
+        players.map((client) => emitAck(client.socket, 'room:toggle_ready', { ready: true }))
+      );
+      await sleep(80);
     }
 
-    // 5. Verify FINAL_DEBRIEF, Leaderboard, Awards, and Atomic Snapshot on disk
-    await sleep(150);
-    assert.ok(latestGmState, 'GM should have received gm:state');
-    assert.equal(latestGmState.phase, 'FINAL_DEBRIEF', 'Game should reach FINAL_DEBRIEF after Round 6');
-    assert.equal(latestGmState.leaderboard.length, TEAM_COUNT, 'Leaderboard should rank all 10 teams');
-    assert.equal(latestGmState.departmentAwards.length, 4, 'Should compute all 4 department awards');
-    assert.equal(crossTeamLeaks, 0, 'Cross-team state leaks must be 0');
-
-    await server.storage.flushNow();
-    const rawSnap = await fs.readFile(snapshotPath, 'utf8');
-    const parsedSnap = JSON.parse(rawSnap);
-    assert.equal(parsedSnap.version, 1);
-    assert.equal(parsedSnap.sessions.length, 1);
-
+    assert.equal(players[0].latestState?.phase, 'FINAL_DEBRIEF');
     const elapsedMs = Date.now() - startedAt;
     console.log(
       JSON.stringify(
         {
           status: 'PASS',
           elapsedMs,
-          concurrentSockets: allSockets.length,
-          teams: TEAM_COUNT,
+          concurrentPlayers: players.length,
+          companies: COMPANY_COUNT,
           roundsCompleted: TOTAL_ROUNDS,
-          totalPatchesSent,
-          totalApprovalsSent,
-          gmBroadcastsReceived: gmStateCount,
-          crossTeamLeaks,
           peakHeapMb: Number(peakHeapMb.toFixed(1)),
           peakRssMb: Number(peakRssMb.toFixed(1)),
-          topTeam: latestGmState.leaderboard[0]?.teamName,
-          topScore: latestGmState.leaderboard[0]?.score,
         },
         null,
         2

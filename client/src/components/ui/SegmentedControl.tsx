@@ -1,5 +1,4 @@
-import { useId } from 'react';
-import { motion } from 'framer-motion';
+import { Check } from 'lucide-react';
 
 export interface SegmentOption<T extends string> {
   value: T;
@@ -22,12 +21,14 @@ export function SegmentedControl<T extends string>({
   onChange,
   onTick,
 }: SegmentedControlProps<T>) {
-  const layoutGroupId = useId();
-
   return (
     <div>
-      {label ? <div className="mb-2 text-xs font-medium text-zinc-300">{label}</div> : null}
-      <div className="grid auto-cols-fr grid-flow-col gap-1 rounded-xl border border-white/[0.08] bg-[#09090B]/80 p-1">
+      {label ? (
+        <div className="mb-2 font-sans text-xs font-bold tracking-normal text-[#1C1917]">
+          {label}
+        </div>
+      ) : null}
+      <div className="grid auto-cols-fr grid-flow-col gap-2">
         {options.map((opt) => {
           const active = opt.value === value;
           return (
@@ -40,27 +41,23 @@ export function SegmentedControl<T extends string>({
                   onChange(opt.value);
                 }
               }}
-              className="relative min-h-[42px] rounded-lg px-2.5 py-1.5 text-center transition-colors focus:outline-none"
+              className={`stamp-press relative flex min-h-[48px] flex-col items-center justify-center rounded-xl border-2 border-[#1C1917] px-2.5 py-2 text-center focus:outline-none ${
+                active
+                  ? 'bg-[#FEF08A] text-[#1C1917] shadow-[3px_3px_0px_#1C1917]'
+                  : 'bg-[#FFFDF7] text-[#57534E] shadow-[2px_2px_0px_#1C1917] hover:bg-[#FAF5E8]'
+              }`}
             >
-              {active ? (
-                <motion.div
-                  layoutId={layoutGroupId}
-                  transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                  className="absolute inset-0 rounded-lg border border-[#E2B75B]/40 bg-[#18181B]"
-                />
-              ) : null}
-              <div className="relative z-10 flex flex-col items-center justify-center">
-                <span
-                  className={`text-xs font-semibold ${
-                    active ? 'text-[#F3D58D]' : 'text-zinc-400'
-                  }`}
-                >
+              <div className="flex items-center justify-center gap-1">
+                {active ? <Check size={13} strokeWidth={3} className="shrink-0 text-[#15803D]" /> : null}
+                <span className="font-sans text-xs font-bold tracking-normal text-[#1C1917]">
                   {opt.label}
                 </span>
-                {opt.sublabel ? (
-                  <span className="mt-0.5 text-[10px] text-zinc-500">{opt.sublabel}</span>
-                ) : null}
               </div>
+              {opt.sublabel ? (
+                <span className="mt-0.5 font-sans text-[10px] font-medium tracking-normal text-[#57534E]">
+                  {opt.sublabel}
+                </span>
+              ) : null}
             </button>
           );
         })}

@@ -5,8 +5,9 @@ import {
   type DepartmentRole,
   type DraftPreviewResult,
 } from '@iradi/shared';
-import { CheckCircle2, Lock, ShieldAlert, Unlock } from 'lucide-react';
+import { CheckCircle2, ShieldAlert, Stamp, Unlock } from 'lucide-react';
 import { DEPT_META } from '../lib/format';
+import { soundEngine } from '../utils/soundEngine';
 
 interface ApprovalDockProps {
   activeRole: DepartmentRole;
@@ -39,17 +40,22 @@ export function ApprovalDock({
 
   const blocked = !preview.canApprove;
 
+  const handleStampClick = () => {
+    soundEngine.playRubberStamp();
+    onToggleApprove(!isApproved);
+  };
+
   return (
-    <div className="sticky bottom-0 z-30 border-t border-white/[0.08] bg-[#09090B]/90 backdrop-blur-xl">
-      <div className="mx-auto max-w-2xl px-3.5 py-3 sm:px-5">
+    <div className="sticky bottom-0 z-30 border-t-[3px] border-[#1C1917] bg-[#E8D7B4] shadow-[0_-4px_14px_rgba(28,25,23,0.18)]">
+      <div className="mx-auto max-w-2xl px-3.5 py-2.5 sm:px-5">
         {approvalErrorAr ? (
-          <div className="mb-2 rounded-lg border border-red-500/35 bg-red-500/10 px-3 py-1.5 text-[11px] font-medium text-red-300">
+          <div className="mb-2 rounded-lg border-2 border-[#991B1B] bg-[#FEE2E2] px-3 py-1.5 font-sans text-[11px] font-bold tracking-normal text-[#7F1D1D]">
             {approvalErrorAr}
           </div>
         ) : null}
 
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-          {/* 4-Department Consensus Matrix Pills */}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          {/* 4 Paper-Clip Department Seal Badges */}
           <div className="grid grid-cols-4 gap-1.5 sm:flex sm:items-center">
             {DEPARTMENT_ORDER.map((role) => {
               const ok = approvals[role];
@@ -57,16 +63,15 @@ export function ApprovalDock({
               return (
                 <div
                   key={role}
-                  className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors ${
+                  className={`flex items-center justify-center gap-1 rounded-lg border-2 border-[#1C1917] px-2 py-1 font-sans text-[11px] font-bold tracking-normal ${
                     ok
-                      ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
-                      : 'border-white/[0.08] bg-[#111114] text-zinc-400'
+                      ? 'bg-[#BBF7D0] text-[#14532D]'
+                      : 'bg-[#FFFDF7] text-[#57534E]'
                   }`}
                 >
                   <span
-                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                      ok ? 'bg-emerald-400' : meta.dotClass
-                    }`}
+                    className="h-2 w-2 shrink-0 rounded-full border border-[#1C1917]"
+                    style={{ backgroundColor: ok ? '#15803D' : meta.accentHex }}
                   />
                   <span className="truncate">{meta.shortAr}</span>
                 </div>
@@ -74,42 +79,49 @@ export function ApprovalDock({
             })}
           </div>
 
+          {/* Heavy Wooden Rubber Stamp Action */}
           <button
             type="button"
             disabled={!isApproved && blocked}
-            onClick={() => onToggleApprove(!isApproved)}
-            className={`flex h-12 min-w-[200px] items-center justify-center gap-2 rounded-xl px-4 text-xs font-bold transition-all ${
+            onClick={handleStampClick}
+            className={`stamp-press flex h-12 min-w-[220px] items-center justify-center gap-2 rounded-xl border-2 border-[#1C1917] px-4 font-display text-sm font-bold tracking-normal shadow-[3px_3px_0px_#1C1917] ${
               isApproved
                 ? allApproved
-                  ? 'border border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
-                  : 'border border-amber-400/40 bg-amber-500/15 text-amber-200'
+                  ? 'bg-[#15803D] text-[#FFFDF7]'
+                  : 'bg-[#FEF08A] text-[#1C1917]'
                 : blocked
-                  ? 'cursor-not-allowed border border-red-500/30 bg-red-500/10 text-red-300 opacity-85'
-                  : 'bg-[#E2B75B] text-[#09090B] hover:opacity-95'
+                  ? 'cursor-not-allowed bg-[#FEE2E2] text-[#991B1B] opacity-90 shadow-[2px_2px_0px_#7F1D1D]'
+                  : 'bg-[#1B5E3A] text-[#FFFDF7] hover:bg-[#164E30]'
             }`}
           >
             {isApproved ? (
               <>
                 {allApproved ? (
-                  <CheckCircle2 size={18} strokeWidth={1.8} />
+                  <CheckCircle2 size={18} strokeWidth={2.4} />
                 ) : (
-                  <Unlock size={18} strokeWidth={1.8} />
+                  <Unlock size={18} strokeWidth={2.2} />
                 )}
                 <span>
                   {allApproved
-                    ? 'اكتمل إجماع الفريق (4/4) — فك القفل'
-                    : `تم اعتماد قسمك (${approvedCount}/4) — إلغاء`}
+                    ? 'اكتمل إجماع الطاولة — فك الختم'
+                    : `معتمد (${approvedCount}/4) — إلغاء الختم`}
                 </span>
               </>
             ) : blocked ? (
               <>
-                <ShieldAlert size={18} strokeWidth={1.8} />
-                <span>الاعتماد مقفل ({preview.blockingErrors.length} عوائق)</span>
+                <ShieldAlert size={18} strokeWidth={2.3} />
+                <span>
+                  مرفوض محاسبياً (
+                  <span dir="ltr" className="font-mono tabular-nums">
+                    {preview.blockingErrors.length}
+                  </span>
+                  )
+                </span>
               </>
             ) : (
               <>
-                <Lock size={18} strokeWidth={1.8} />
-                <span>اعتماد قرار {DEPT_META[activeRole].shortAr}</span>
+                <Stamp size={18} strokeWidth={2.3} />
+                <span>اختم واعتمد الخطة</span>
               </>
             )}
           </button>

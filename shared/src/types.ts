@@ -353,3 +353,120 @@ export interface DepartmentAward {
   efficiencyScore: number;
   summaryAr: string;
 }
+
+export type RoomVisibility = 'public' | 'private';
+export type RoomGameMode = 'single_table' | 'multi_company';
+export type RoomDifficulty = 'easy' | 'balanced' | 'challenge';
+export type EventIntensity = 'calm' | 'normal' | 'chaotic';
+
+export interface RoomSettings {
+  roomName: string;
+  visibility: RoomVisibility;
+  gameMode: RoomGameMode;
+  companyCount: number;
+  fillWithBots: boolean;
+  roundDurationMinutes: 2 | 3 | 4 | 6 | 8;
+  totalRounds: 3 | 5 | 6 | 8;
+  difficulty: RoomDifficulty;
+  eventIntensity: EventIntensity;
+}
+
+export interface RoomPlayerInfo {
+  playerId: string;
+  nickname: string;
+  isHost: boolean;
+  isBot: boolean;
+  connected: boolean;
+  ready: boolean;
+  teamId: string | null;
+  role: DepartmentRole | null;
+  joinedAt: number;
+}
+
+export interface LobbySeatSnapshot {
+  role: DepartmentRole;
+  playerId: string | null;
+  nickname: string | null;
+  isHost: boolean;
+  isBot: boolean;
+  connected: boolean;
+  ready: boolean;
+}
+
+export interface CompanyLobbySnapshot {
+  teamId: string;
+  teamName: string;
+  seats: Record<DepartmentRole, LobbySeatSnapshot>;
+  allApproved: boolean;
+  hasBlockingError: boolean;
+  score: number;
+  cashSar: number;
+  lastActualMarginPct: number | null;
+}
+
+export interface PublicRoomListing {
+  roomCode: string;
+  roomName: string;
+  hostNickname: string;
+  gameMode: RoomGameMode;
+  companyCount: number;
+  humanCount: number;
+  maxPlayers: number;
+  roundDurationMinutes: 2 | 3 | 4 | 6 | 8;
+  totalRounds: 3 | 5 | 6 | 8;
+  difficulty: RoomDifficulty;
+  eventIntensity: EventIntensity;
+  fillWithBots: boolean;
+  isFeatured: boolean;
+  createdAt: number;
+}
+
+export interface LobbyChatMessage {
+  id: string;
+  playerId: string;
+  nickname: string;
+  text: string;
+  createdAt: number;
+}
+
+export interface RoomNoticeEvent {
+  id: string;
+  kind: 'info' | 'host_migrated' | 'player_joined' | 'player_left' | 'kicked' | 'error';
+  messageAr: string;
+  timestamp: number;
+}
+
+export type TableEmoteKind = 'slam' | 'objection' | 'hurry';
+
+export interface TableEmoteEvent {
+  id: string;
+  role: DepartmentRole;
+  nickname: string;
+  kind: TableEmoteKind;
+  textAr: string;
+  timestamp: number;
+}
+
+export interface RoomStatePayload {
+  roomCode: string;
+  settings: RoomSettings;
+  phase: GamePhase;
+  round: number;
+  totalRounds: number;
+  phaseEndsAt: number | null;
+  serverNow: number;
+  hostPlayerId: string;
+  players: RoomPlayerInfo[];
+  companies: CompanyLobbySnapshot[];
+  myPlayerId: string;
+  myTeamId: string | null;
+  myRole: DepartmentRole | null;
+  team: TeamState | null;
+  preview: DraftPreviewResult | null;
+  leaderboard: LeaderboardEntry[];
+  departmentAwards: DepartmentAward[];
+  breakingHeadlineAr: string;
+  nextRoundReadyCount: number;
+  nextRoundHumanCount: number;
+  chatMessages: LobbyChatMessage[];
+}

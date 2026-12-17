@@ -4,12 +4,24 @@ import { animate } from 'framer-motion';
 interface RollingNumberProps {
   value: number;
   formatter?: (val: number) => string;
+  suffixAr?: string;
   className?: string;
+}
+
+function splitArabicUnit(formatted: string): { numPart: string; arPart: string } {
+  if (formatted.endsWith(' ر.س')) {
+    return { numPart: formatted.slice(0, -4), arPart: 'ر.س' };
+  }
+  if (formatted.endsWith(' وحدة')) {
+    return { numPart: formatted.slice(0, -5), arPart: 'وحدة' };
+  }
+  return { numPart: formatted, arPart: '' };
 }
 
 export function RollingNumber({
   value,
   formatter = (v) => Math.round(v).toLocaleString('en-US'),
+  suffixAr,
   className = '',
 }: RollingNumberProps) {
   const safeTarget = Number.isFinite(value) ? value : 0;
@@ -41,5 +53,18 @@ export function RollingNumber({
     return () => controls.stop();
   }, [safeTarget]);
 
-  return <span className={`font-mono tabular-nums ${className}`}>{formatter(displayVal)}</span>;
+  const raw = formatter(displayVal);
+  const { numPart, arPart } = splitArabicUnit(raw);
+  const finalSuffix = suffixAr ?? arPart;
+
+  return (
+    <span className={`inline-flex items-baseline gap-1 ${className}`}>
+      <span dir="ltr" className="font-mono tabular-nums">
+        {numPart}
+      </span>
+      {finalSuffix ? (
+        <span className="font-sans text-[0.82em] font-bold tracking-normal">{finalSuffix}</span>
+      ) : null}
+    </span>
+  );
 }

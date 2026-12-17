@@ -1,17 +1,17 @@
 {
   "name": "إيرادي | IRADI",
   "short_name": "IRADI",
-  "description": "محاكي سلاسل الإمداد والأداء المالي للمنشآت السعودية",
+  "description": "محاكاة مجلس الإدارة وسلاسل الإمداد والأداء المالي للمنشآت السعودية",
   "dir": "rtl",
   "lang": "ar",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#09090B",
-  "theme_color": "#09090B",
+  "background_color": "#ECE4D5",
+  "theme_color": "#5C3A21",
   "icons": [
     {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2309090B'/%3E%3Crect x='14' y='34' width='8' height='16' rx='2' fill='%23E2B75B'/%3E%3Crect x='28' y='24' width='8' height='26' rx='2' fill='%23E2B75B'/%3E%3Crect x='42' y='14' width='8' height='36' rx='2' fill='%23F3D58D'/%3E%3C/svg%3E",
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23FFFDF7' stroke='%231C1917' stroke-width='4'/%3E%3Crect x='14' y='34' width='8' height='16' rx='2' fill='%231B5E3A'/%3E%3Crect x='28' y='24' width='8' height='26' rx='2' fill='%23B8860B'/%3E%3Crect x='42' y='14' width='8' height='36' rx='2' fill='%23B9382C'/%3E%3C/svg%3E",
       "sizes": "64x64",
       "type": "image/svg+xml",
       "purpose": "any"

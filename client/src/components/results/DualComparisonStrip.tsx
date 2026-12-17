@@ -16,41 +16,70 @@ interface DualComparisonStripProps {
   items: DualComparisonItem[];
 }
 
+function SplitPrintedValue({ formatted }: { formatted: string }) {
+  if (formatted.endsWith(' ر.س')) {
+    return (
+      <span className="inline-flex items-baseline gap-1">
+        <span dir="ltr" className="font-mono tabular-nums">
+          {formatted.slice(0, -4)}
+        </span>
+        <span className="font-sans text-[10px] font-bold tracking-normal">ر.س</span>
+      </span>
+    );
+  }
+  if (formatted.endsWith(' وحدة')) {
+    return (
+      <span className="inline-flex items-baseline gap-1">
+        <span dir="ltr" className="font-mono tabular-nums">
+          {formatted.slice(0, -5)}
+        </span>
+        <span className="font-sans text-[10px] font-bold tracking-normal">وحدة</span>
+      </span>
+    );
+  }
+  return (
+    <span dir="ltr" className="font-mono tabular-nums">
+      {formatted}
+    </span>
+  );
+}
+
 export function DualComparisonStrip({ items }: DualComparisonStripProps) {
   return (
-    <section className="iradi-surface rounded-2xl p-4">
-      <div className="mb-3 flex items-center justify-between border-b border-white/[0.07] pb-2.5">
-        <h3 className="text-xs font-bold text-zinc-100">
+    <section className="paper-card rounded-2xl p-4">
+      <div className="mb-3 flex items-center justify-between border-b-2 border-[#1C1917]/15 pb-2.5">
+        <h3 className="font-display text-xs font-bold tracking-normal text-[#1C1917]">
           مقارنة المخطط الاسمي مقابل الأداء الفعلي
         </h3>
-        <div className="flex items-center gap-3 text-[10px] text-zinc-400">
+        <div className="flex items-center gap-3 font-sans text-[10px] font-bold tracking-normal text-[#57534E]">
           <span className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full bg-zinc-500" />
-            الاسمي
+            <span className="h-2.5 w-2.5 rounded-sm border border-[#1C1917] bg-[#A8A29E]" />
+            <span>الاسمي</span>
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full bg-[#E2B75B]" />
-            الفعلي
+            <span className="h-2.5 w-2.5 rounded-sm border border-[#1C1917] bg-[#1B5E3A]" />
+            <span>الفعلي</span>
           </span>
         </div>
       </div>
 
-      <div className="divide-y divide-white/[0.06]">
+      <div className="divide-y-2 divide-dashed divide-[#1C1917]/15">
         {items.map((item) => {
           const maxScale = Math.max(Math.abs(item.nominalValue), Math.abs(item.actualValue), 1);
-          const nomWidth = Math.max(4, Math.min(100, (Math.max(0, item.nominalValue) / maxScale) * 100));
-          const actWidth = Math.max(4, Math.min(100, (Math.max(0, item.actualValue) / maxScale) * 100));
+          const nomWidth = Math.max(5, Math.min(100, (Math.max(0, item.nominalValue) / maxScale) * 100));
+          const actWidth = Math.max(5, Math.min(100, (Math.max(0, item.actualValue) / maxScale) * 100));
           const isPositive = item.variancePct >= 0;
 
           return (
             <div key={item.id} className="py-3 first:pt-0 last:pb-0">
               <div className="mb-2 flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-zinc-200">{item.titleAr}</span>
+                <span className="font-sans text-xs font-bold tracking-normal text-[#1C1917]">
+                  {item.titleAr}
+                </span>
                 <span
-                  className={`rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
-                    isPositive
-                      ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
-                      : 'border-red-500/35 bg-red-500/10 text-red-300'
+                  dir="ltr"
+                  className={`rounded-md border-2 border-[#1C1917] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
+                    isPositive ? 'bg-[#BBF7D0] text-[#14532D]' : 'bg-[#FEE2E2] text-[#7F1D1D]'
                   }`}
                 >
                   {formatSignedPct(item.variancePct)}
@@ -58,43 +87,43 @@ export function DualComparisonStrip({ items }: DualComparisonStripProps) {
               </div>
 
               <div className="space-y-1.5">
-                <div className="flex items-center gap-2.5">
-                  <span className="w-24 shrink-0 text-[10px] text-zinc-400">
+                <div className="flex items-center gap-2">
+                  <span className="w-20 shrink-0 font-sans text-[10px] font-bold tracking-normal text-[#57534E]">
                     {item.nominalLabelAr}
                   </span>
-                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-zinc-800/80">
+                  <div className="h-3 flex-1 overflow-hidden rounded-full border-2 border-[#1C1917] bg-[#FAF5E8]">
                     <motion.div
                       initial={{ width: 0 }}
                       animate={{ width: `${nomWidth}%` }}
                       transition={{ type: 'spring', stiffness: 320, damping: 28 }}
-                      className="h-full rounded-full bg-zinc-500"
+                      className="h-full bg-[#A8A29E]"
                     />
                   </div>
-                  <span className="w-20 shrink-0 text-end font-mono text-[11px] tabular-nums text-zinc-300">
-                    {item.formatValue(item.nominalValue)}
+                  <span className="w-24 shrink-0 text-end text-[11px] font-bold text-[#57534E]">
+                    <SplitPrintedValue formatted={item.formatValue(item.nominalValue)} />
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2.5">
-                  <span className="w-24 shrink-0 text-[10px] text-zinc-300">
+                <div className="flex items-center gap-2">
+                  <span className="w-20 shrink-0 font-sans text-[10px] font-bold tracking-normal text-[#1C1917]">
                     {item.actualLabelAr}
                   </span>
-                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-zinc-800/80">
+                  <div className="h-3 flex-1 overflow-hidden rounded-full border-2 border-[#1C1917] bg-[#FAF5E8]">
                     <motion.div
                       initial={{ width: 0 }}
                       animate={{ width: `${actWidth}%` }}
                       transition={{ type: 'spring', stiffness: 320, damping: 28 }}
-                      className={`h-full rounded-full ${
+                      className={`h-full ${
                         item.actualValue < 0
-                          ? 'bg-red-500'
+                          ? 'bg-[#B91C1C]'
                           : isPositive
-                            ? 'bg-emerald-400'
-                            : 'bg-[#E2B75B]'
+                            ? 'bg-[#15803D]'
+                            : 'bg-[#B8860B]'
                       }`}
                     />
                   </div>
-                  <span className="w-20 shrink-0 text-end font-mono text-[11px] font-semibold tabular-nums text-zinc-100">
-                    {item.formatValue(item.actualValue)}
+                  <span className="w-24 shrink-0 text-end text-[11px] font-bold text-[#1C1917]">
+                    <SplitPrintedValue formatted={item.formatValue(item.actualValue)} />
                   </span>
                 </div>
               </div>

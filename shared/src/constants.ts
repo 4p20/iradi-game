@@ -192,3 +192,19 @@ export const DEPARTMENT_ORDER: readonly DepartmentRole[] = [
   'salesMarketing',
   'procurement',
 ];
+
+export const DIFFICULTY_CASH_MAP = {
+  easy: 3_000_000,
+  balanced: 2_000_000,
+  challenge: 1_200_000,
+} as const;
+
+export const ALLOWED_ROUND_DURATIONS = [2, 3, 4, 6, 8] as const;
+export const ALLOWED_TOTAL_ROUNDS = [3, 5, 6, 8] as const;
+
+export const DEFAULT_COMPANY_NAMES_AR = [
+  'شركة ألفا',
+  'بوابة الخليج',
+  'شركة النخبة',
+  'شركة الرواد',
+] as const;

@@ -6,7 +6,7 @@ import {
   type TeamState,
 } from '@iradi/shared';
 import { Ship, Truck, Warehouse } from 'lucide-react';
-import { DEPT_META, formatPct, formatSar, formatUnits } from '../../lib/format';
+import { DEPT_META, formatNumeric, formatPct, formatSar, formatUnits } from '../../lib/format';
 import { RollingNumber } from '../ui/RollingNumber';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { TactileSlider } from '../ui/TactileSlider';
@@ -45,40 +45,53 @@ export function SupplyChainPanel({
 
   return (
     <div className="space-y-4">
-      <div className={`iradi-surface rounded-2xl p-4 ${pulseClass}`}>
+      <div className={`paper-card rounded-2xl p-4 ${pulseClass}`}>
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <span className={`h-2.5 w-2.5 rounded-full ${DEPT_META.supplyChain.dotClass}`} />
+            <span
+              className="h-3 w-3 shrink-0 rounded-full border-2 border-[#1C1917]"
+              style={{ backgroundColor: DEPT_META.supplyChain.accentHex }}
+            />
             <div>
-              <h2 className="text-sm font-bold text-zinc-100">سلاسل الإمداد والعمليات اللوجستية</h2>
-              <p className="text-[11px] text-zinc-400">
+              <h2 className="font-display text-sm font-bold tracking-normal text-[#1C1917]">
+                سلاسل الإمداد والعمليات اللوجستية
+              </h2>
+              <p className="font-sans text-[11px] font-medium tracking-normal text-[#57534E]">
                 توزيع الشحن الدولي، سياسة التخزين والتدوير، والتخليص الجمركي
               </p>
             </div>
           </div>
-          <Truck size={18} strokeWidth={1.6} className="text-sky-400" />
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl border-2 border-[#1C1917] bg-[#E8F0FE] text-[#1D4ED8]">
+            <Truck size={18} strokeWidth={2.2} />
+          </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/[0.07] pt-3">
-          <div>
-            <div className="text-[10px] text-zinc-400">تكلفة القسم المتوقعة</div>
-            <div className="mt-0.5 text-xs font-semibold text-zinc-100">
+        <div className="mt-3.5 grid grid-cols-3 gap-2 border-t-2 border-dashed border-[#1C1917]/20 pt-3">
+          <div className="rounded-lg bg-[#FAF5E8] p-2">
+            <div className="font-sans text-[10px] font-bold tracking-normal text-[#57534E]">
+              تكلفة القسم
+            </div>
+            <div className="mt-0.5 text-xs font-bold text-[#1C1917]">
               <RollingNumber value={scCost} formatter={formatSar} />
             </div>
           </div>
-          <div>
-            <div className="text-[10px] text-zinc-400">نسبة التلف المتوقعة</div>
+          <div className="rounded-lg bg-[#FAF5E8] p-2">
+            <div className="font-sans text-[10px] font-bold tracking-normal text-[#57534E]">
+              نسبة التلف
+            </div>
             <div
-              className={`mt-0.5 text-xs font-semibold ${
-                spoilagePct > 4 ? 'text-red-400' : 'text-emerald-400'
+              className={`mt-0.5 text-xs font-bold ${
+                spoilagePct > 4 ? 'text-[#B91C1C]' : 'text-[#15803D]'
               }`}
             >
               <RollingNumber value={spoilagePct} formatter={(v) => formatPct(v)} />
             </div>
           </div>
-          <div>
-            <div className="text-[10px] text-zinc-400">شحنات بالطريق</div>
-            <div className="mt-0.5 text-xs font-semibold text-sky-300">
+          <div className="rounded-lg bg-[#FAF5E8] p-2">
+            <div className="font-sans text-[10px] font-bold tracking-normal text-[#57534E]">
+              شحنات بالطريق
+            </div>
+            <div className="mt-0.5 text-xs font-bold text-[#1D4ED8]">
               <RollingNumber
                 value={team.inTransitQueue.reduce((s, q) => s + q.units, 0)}
                 formatter={formatUnits}
@@ -89,20 +102,20 @@ export function SupplyChainPanel({
       </div>
 
       {/* Inventory Rotation & Storage Tier */}
-      <section className="iradi-surface space-y-4 rounded-2xl p-4">
+      <section className="paper-card space-y-4 rounded-2xl p-4">
         <SegmentedControl
-          label="سياسة تدوير المخزون (Inventory Rotation)"
+          label="سياسة تدوير المخزون"
           value={draft.rotationPolicy}
           onChange={(val) => onPatch({ rotationPolicy: val })}
           onTick={onTick}
           options={[
-            { value: 'fefo', label: 'FEFO صارم', sublabel: 'يخفض التلف ويرفع التدوير' },
+            { value: 'fefo', label: 'تدوير FEFO صارم', sublabel: 'يخفض التلف ويرفع التدوير' },
             { value: 'standard', label: 'تدوير قياسي', sublabel: 'تكلفة تشغيل أقل' },
           ]}
         />
 
         <SegmentedControl
-          label="فئة المستودع والتبريد (Storage Tier)"
+          label="فئة المستودع والتبريد"
           value={draft.storageTier}
           onChange={(val) => onPatch({ storageTier: val })}
           onTick={onTick}
@@ -114,14 +127,20 @@ export function SupplyChainPanel({
       </section>
 
       {/* Freight Mode Split */}
-      <section className="iradi-surface space-y-4 rounded-2xl p-4">
-        <div className="flex items-center justify-between border-b border-white/[0.07] pb-2.5">
+      <section className="paper-card space-y-4 rounded-2xl p-4">
+        <div className="flex items-center justify-between border-b-2 border-[#1C1917]/15 pb-2.5">
           <div className="flex items-center gap-2">
-            <Ship size={15} strokeWidth={1.6} className="text-sky-400" />
-            <h3 className="text-xs font-bold text-zinc-200">توزيع وسائط الشحن الخارجي</h3>
+            <Ship size={16} strokeWidth={2.2} className="text-[#1D4ED8]" />
+            <h3 className="font-display text-xs font-bold tracking-normal text-[#1C1917]">
+              توزيع وسائط الشحن الخارجي
+            </h3>
           </div>
-          <span className="font-mono text-[11px] tabular-nums text-zinc-400">
-            الطلبات الخارجية: {formatUnits(overseasUnits)}
+          <span className="rounded-md border border-[#1C1917] bg-[#E8F0FE] px-2 py-0.5 font-sans text-[11px] font-bold tracking-normal text-[#1E3A8A]">
+            الطلبات:{' '}
+            <span dir="ltr" className="font-mono tabular-nums">
+              {formatNumeric(overseasUnits)}
+            </span>{' '}
+            وحدة
           </span>
         </div>
 
@@ -156,16 +175,21 @@ export function SupplyChainPanel({
           disabled={overseasUnits - clampedAir <= 0}
         />
 
-        <div className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-[#09090B]/70 px-3.5 py-2.5 text-xs">
-          <span className="text-zinc-400">المتبقي شحن بحري اقتصادي (14 ر.س/وحدة)</span>
-          <span className="font-mono font-semibold tabular-nums text-zinc-100">
-            {formatUnits(economyOceanUnits)}
+        <div className="flex items-center justify-between rounded-xl border-2 border-[#1C1917]/25 bg-[#FAF5E8] px-3.5 py-2.5">
+          <span className="font-sans text-xs font-bold tracking-normal text-[#57534E]">
+            المتبقي شحن بحري اقتصادي (14 ر.س/وحدة)
+          </span>
+          <span className="inline-flex items-baseline gap-1 font-bold text-[#1C1917]">
+            <span dir="ltr" className="font-mono text-xs tabular-nums">
+              {formatNumeric(economyOceanUnits)}
+            </span>
+            <span className="font-sans text-[11px] font-bold tracking-normal">وحدة</span>
           </span>
         </div>
       </section>
 
       {/* Customs, 3PL Overflow & Packaging QC */}
-      <section className="iradi-surface space-y-3.5 rounded-2xl p-4">
+      <section className="paper-card space-y-3.5 rounded-2xl p-4">
         <SegmentedControl
           label="فئة التخليص الجمركي"
           value={draft.customsTier}
@@ -173,28 +197,31 @@ export function SupplyChainPanel({
           onTick={onTick}
           options={[
             { value: 'standard', label: 'مخلص قياسي', sublabel: 'مخاطر غرامة أرضيات' },
-            { value: 'vip', label: 'تخليص VIP سريع', sublabel: 'أرضيات شبه معدومة' },
+            { value: 'vip', label: 'تخليص سريع مميز', sublabel: 'أرضيات شبه معدومة' },
           ]}
         />
 
-        <div className="rounded-xl border border-white/[0.07] bg-[#09090B]/60 p-3">
+        <div className="rounded-xl border-2 border-[#1C1917]/25 bg-[#FAF5E8] p-3">
           <div className="mb-1.5 flex items-center justify-between text-xs">
-            <span className="flex items-center gap-1.5 text-zinc-300">
-              <Warehouse size={14} strokeWidth={1.6} className="text-sky-400" />
+            <span className="flex items-center gap-1.5 font-sans font-bold tracking-normal text-[#1C1917]">
+              <Warehouse size={15} strokeWidth={2.2} className="text-[#1D4ED8]" />
               <span>إشغال المستودع المملوك (8,000 وحدة)</span>
             </span>
             <span
-              className={`font-mono font-semibold tabular-nums ${
-                overflowUnits > 0 ? 'text-amber-300' : 'text-emerald-400'
+              className={`inline-flex items-baseline gap-1 font-bold ${
+                overflowUnits > 0 ? 'text-[#B91C1C]' : 'text-[#15803D]'
               }`}
             >
-              {formatUnits(availableBeforeSale)}
+              <span dir="ltr" className="font-mono tabular-nums">
+                {formatNumeric(availableBeforeSale)}
+              </span>
+              <span className="font-sans text-[11px] font-bold tracking-normal">وحدة</span>
             </span>
           </div>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-800">
+          <div className="h-3 w-full overflow-hidden rounded-full border-2 border-[#1C1917] bg-[#E8D7B4]">
             <div
-              className={`h-full rounded-full transition-all ${
-                overflowUnits > 0 ? 'bg-amber-400' : 'bg-sky-400'
+              className={`h-full transition-all ${
+                overflowUnits > 0 ? 'bg-[#B9382C]' : 'bg-[#1D4ED8]'
               }`}
               style={{
                 width: `${Math.min(100, (availableBeforeSale / OWNED_WAREHOUSE_CAPACITY) * 100)}%`,
@@ -204,7 +231,7 @@ export function SupplyChainPanel({
         </div>
 
         <ToggleSwitch
-          label="تفعيل مستودع خارجي 3PL عند الفائض (28 ر.س/وحدة)"
+          label="تفعيل مستودع خارجي عند الفائض (28 ر.س/وحدة)"
           description="عند الإيقاف، يُصفّى الفائض فوق 8,000 وحدة قسراً بسعر 110 ر.س/وحدة وتُسجّل الخسارة كهدر."
           checked={draft.enable3plOverflow}
           onChange={(v) => onPatch({ enable3plOverflow: v })}
@@ -213,7 +240,7 @@ export function SupplyChainPanel({
         />
 
         <ToggleSwitch
-          label="فحص جودة التغليف والمنصات (Packaging QC)"
+          label="فحص جودة التغليف والمنصات قبل النقل"
           description="يخفض أضرار النقل والتفريغ أثناء الشحن بنسبة 65%."
           checked={draft.packagingQcEnabled}
           onChange={(v) => onPatch({ packagingQcEnabled: v })}

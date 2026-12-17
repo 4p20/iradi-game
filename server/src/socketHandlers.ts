@@ -1,24 +1,24 @@
 import {
-  CreateRoomPayloadSchema,
-  DEPARTMENT_ORDER,
+  ClaimSeatPayloadSchema,
+  CreatePublicRoomPayloadSchema,
   DepartmentPatchPayloadSchema,
-  GmAuthPayloadSchema,
-  GmRoomActionPayloadSchema,
-  GmSpawnSoloTestPayloadSchema,
-  GmUpdateAiUrlPayloadSchema,
-  JoinRoomPayloadSchema,
+  JoinPublicRoomPayloadSchema,
+  KickPlayerPayloadSchema,
+  LobbyChatPayloadSchema,
+  QuickPlayPayloadSchema,
+  TeamEmotePayloadSchema,
   ToggleApprovalPayloadSchema,
+  ToggleReadyPayloadSchema,
+  TransferHostPayloadSchema,
+  UpdateRoomSettingsPayloadSchema,
 } from '@iradi/shared';
-import type { DepartmentRole } from '@iradi/shared';
 import type { Server, Socket } from 'socket.io';
 import { SocketRateLimiter } from './rateLimiter.js';
 import type { SessionManager } from './sessionManager.js';
 
-interface SocketAuthContext {
-  kind: 'player' | 'gm';
+interface SocketPlayerContext {
   roomCode: string;
-  teamId?: string;
-  role?: DepartmentRole;
+  playerId: string;
 }
 
 type AckCallback = (res: Record<string, unknown>) => void;
@@ -32,245 +32,151 @@ function safeAck(cb: unknown, payload: Record<string, unknown>): void {
 export function registerSocketHandlers(
   io: Server,
   sessionManager: SessionManager,
-  rateLimiter = new SocketRateLimiter(15)
+  rateLimiter = new SocketRateLimiter(20)
 ): void {
-  const socketContexts = new Map<string, SocketAuthContext>();
+  const socketContexts = new Map<string, SocketPlayerContext>();
 
-  // Throttle GM room broadcasts to max 1 update/second per room
-  const gmThrottleState = new Map<
-    string,
-    { lastEmitAt: number; timer: NodeJS.Timeout | null }
-  >();
-
-  const emitGmNow = (roomCode: string): void => {
-    const session = sessionManager.getSession(roomCode);
-    if (!session) return;
-    const payload = sessionManager.buildGmPayload(session, io.engine.clientsCount);
-    io.to(`gm:${roomCode}`).emit('gm:state', payload);
-  };
-
-  const scheduleGmBroadcast = (roomCode: string, immediate = false): void => {
-    let entry = gmThrottleState.get(roomCode);
-    if (!entry) {
-      entry = { lastEmitAt: 0, timer: null };
-      gmThrottleState.set(roomCode, entry);
-    }
-
-    const now = Date.now();
-    const elapsed = now - entry.lastEmitAt;
-
-    if (immediate || elapsed >= 1_000) {
-      if (entry.timer) {
-        clearTimeout(entry.timer);
-        entry.timer = null;
+  const syncSocketChannels = (
+    socket: Socket,
+    roomCode: string,
+    teamId: string | null
+  ): void => {
+    for (const room of socket.rooms) {
+      if (room.startsWith('room:') || room.startsWith('team:')) {
+        void socket.leave(room);
       }
-      entry.lastEmitAt = now;
-      emitGmNow(roomCode);
-      return;
     }
+    void socket.leave('lobby:browser');
+    void socket.join(`room:${roomCode}`);
+    if (teamId) {
+      void socket.join(`team:${roomCode}:${teamId}`);
+    }
+  };
 
-    if (!entry.timer) {
-      const waitMs = 1_000 - elapsed;
-      entry.timer = setTimeout(() => {
-        const current = gmThrottleState.get(roomCode);
-        if (current) {
-          current.timer = null;
-          current.lastEmitAt = Date.now();
+  const leaveAllGameChannels = (socket: Socket): void => {
+    for (const room of socket.rooms) {
+      if (room.startsWith('room:') || room.startsWith('team:')) {
+        void socket.leave(room);
+      }
+    }
+  };
+
+  const broadcastRoomState = (roomCode: string): void => {
+    const session = sessionManager.getSession(roomCode);
+    if (!session) return;
+    for (const player of session.players.values()) {
+      if (!player.socketId) continue;
+      const sock = io.sockets.sockets.get(player.socketId);
+      if (!sock) continue;
+      const expectedTeamRoom = player.teamId ? `team:${roomCode}:${player.teamId}` : null;
+      for (const joined of sock.rooms) {
+        if (joined.startsWith('team:') && joined !== expectedTeamRoom) {
+          void sock.leave(joined);
         }
-        emitGmNow(roomCode);
-      }, waitMs);
-      entry.timer.unref();
+      }
+      if (expectedTeamRoom && !sock.rooms.has(expectedTeamRoom)) {
+        void sock.join(expectedTeamRoom);
+      }
+      const payload = sessionManager.buildRoomStateForPlayer(session, player.playerId);
+      sock.emit('room:state', payload);
     }
   };
 
-  const emitTeamState = (roomCode: string, teamId: string): void => {
-    const session = sessionManager.getSession(roomCode);
-    if (!session) return;
-    const payload = sessionManager.buildTeamPayload(session, teamId);
-    if (!payload) return;
-    io.to(`team:${roomCode}:${teamId}`).emit('team:state', payload);
+  const broadcastPublicList = (): void => {
+    io.to('lobby:browser').emit('rooms:public_list', sessionManager.getPublicRooms());
   };
 
-  const emitAllTeamsInRoom = (roomCode: string): void => {
-    const session = sessionManager.getSession(roomCode);
-    if (!session) return;
-    for (const teamId of Object.keys(session.teams)) {
-      emitTeamState(roomCode, teamId);
-    }
-  };
+  sessionManager.setLifecycleHooks({
+    onRoomChanged: (roomCode) => {
+      broadcastRoomState(roomCode);
+    },
+    onPublicListChanged: () => {
+      broadcastPublicList();
+    },
+    onRoomNotice: (roomCode, notice) => {
+      io.to(`room:${roomCode}`).emit('room:notice', notice);
+    },
+    onPlayerKicked: (socketId, roomCode, reasonAr) => {
+      const sock = io.sockets.sockets.get(socketId);
+      if (sock) {
+        socketContexts.delete(socketId);
+        leaveAllGameChannels(sock);
+        sock.emit('room:kicked', { roomCode, reasonAr });
+      }
+    },
+  });
 
-  const guardRate = (socket: Socket): boolean => {
-    return rateLimiter.allow(socket.id);
-  };
+  const guardRate = (socket: Socket): boolean => rateLimiter.allow(socket.id);
 
   io.on('connection', (socket: Socket) => {
-    socket.on('gm:create_room', (rawPayload: unknown, cb?: unknown) => {
+    socket.on('rooms:subscribe_public', (_payload?: unknown, cb?: unknown) => {
       if (!guardRate(socket)) return;
-      const parsed = CreateRoomPayloadSchema.safeParse(rawPayload);
-      if (!parsed.success) {
-        safeAck(cb, { ok: false, errorAr: 'بيانات إنشاء الغرفة غير صالحة.' });
-        return;
-      }
-      try {
-        const session = sessionManager.createRoom(parsed.data.pin, parsed.data.roomCode);
-        void socket.join(`gm:${session.roomCode}`);
-        socketContexts.set(socket.id, { kind: 'gm', roomCode: session.roomCode });
-        const gmState = sessionManager.buildGmPayload(session, io.engine.clientsCount);
-        safeAck(cb, { ok: true, roomCode: session.roomCode, gmState });
-        scheduleGmBroadcast(session.roomCode, true);
-      } catch (err) {
-        safeAck(cb, { ok: false, errorAr: (err as Error).message });
-      }
+      void socket.join('lobby:browser');
+      const rooms = sessionManager.getPublicRooms();
+      socket.emit('rooms:public_list', rooms);
+      safeAck(cb, { ok: true, rooms });
     });
 
-    socket.on('gm:auth', (rawPayload: unknown, cb?: unknown) => {
-      if (!guardRate(socket)) return;
-      const parsed = GmAuthPayloadSchema.safeParse(rawPayload);
-      if (!parsed.success) {
-        safeAck(cb, { ok: false, errorAr: 'رمز الغرفة أو الرقم السري غير صالح.' });
-        return;
-      }
-      const session = sessionManager.verifyGmPin(parsed.data.roomCode, parsed.data.pin);
-      if (!session) {
-        safeAck(cb, { ok: false, errorAr: 'رمز الغرفة أو الرقم السري غير صحيح.' });
-        return;
-      }
-      void socket.join(`gm:${session.roomCode}`);
-      socketContexts.set(socket.id, { kind: 'gm', roomCode: session.roomCode });
-      const gmState = sessionManager.buildGmPayload(session, io.engine.clientsCount);
-      safeAck(cb, { ok: true, gmState });
+    socket.on('rooms:unsubscribe_public', () => {
+      void socket.leave('lobby:browser');
     });
 
-    socket.on('gm:update_ai_url', (rawPayload: unknown, cb?: unknown) => {
+    socket.on('room:create', (rawPayload: unknown, cb?: unknown) => {
       if (!guardRate(socket)) return;
-      const parsed = GmUpdateAiUrlPayloadSchema.safeParse(rawPayload);
+      const parsed = CreatePublicRoomPayloadSchema.safeParse(rawPayload);
       if (!parsed.success) {
-        safeAck(cb, { ok: false, errorAr: 'المدخلات غير صالحة.' });
+        safeAck(cb, { ok: false, errorAr: 'يرجى كتابة اسم اللاعب وإعدادات الجلسة بشكل صحيح.' });
         return;
       }
-      const session = sessionManager.verifyGmPin(parsed.data.roomCode, parsed.data.pin);
-      if (!session) {
-        safeAck(cb, { ok: false, errorAr: 'غير مصرح.' });
-        return;
-      }
-      sessionManager.updateAiDirectorUrl(session.roomCode, parsed.data.aiDirectorUrl);
-      const gmState = sessionManager.buildGmPayload(session, io.engine.clientsCount);
-      safeAck(cb, { ok: true, gmState });
-      scheduleGmBroadcast(session.roomCode, true);
-    });
 
-    socket.on('gm:test_ai_connection', async (rawPayload: unknown, cb?: unknown) => {
-      if (!guardRate(socket)) return;
-      const parsed = GmRoomActionPayloadSchema.safeParse(rawPayload);
-      if (!parsed.success) {
-        safeAck(cb, { ok: false, errorAr: 'المدخلات غير صالحة.' });
-        return;
+      const prevCtx = socketContexts.get(socket.id);
+      if (prevCtx) {
+        sessionManager.leaveRoom(prevCtx.roomCode, prevCtx.playerId);
+        socketContexts.delete(socket.id);
       }
-      const session = sessionManager.verifyGmPin(parsed.data.roomCode, parsed.data.pin);
-      if (!session) {
-        safeAck(cb, { ok: false, errorAr: 'غير مصرح.' });
-        return;
-      }
-      const result = await sessionManager.checkAiConnection(session.roomCode);
-      const gmState = sessionManager.buildGmPayload(session, io.engine.clientsCount);
-      safeAck(cb, { ok: true, result, gmState });
-      scheduleGmBroadcast(session.roomCode, true);
-    });
 
-    socket.on('gm:spawn_solo_test', (rawPayload: unknown, cb?: unknown) => {
-      if (!guardRate(socket)) return;
-      const parsed = GmSpawnSoloTestPayloadSchema.safeParse(rawPayload);
-      if (!parsed.success) {
-        safeAck(cb, { ok: false, errorAr: 'بيانات الاختبار غير صالحة.' });
-        return;
-      }
-      const session = sessionManager.verifyGmPin(parsed.data.roomCode, parsed.data.pin);
-      if (!session) {
-        safeAck(cb, { ok: false, errorAr: 'غير مصرح.' });
-        return;
-      }
-      const spawned = sessionManager.spawnSoloTestTeam(session.roomCode, parsed.data.teamName);
-      safeAck(cb, {
-        ok: true,
-        roomCode: session.roomCode,
-        teamId: spawned.teamId,
-        teamName: spawned.teamName,
-        roleTokens: spawned.roleTokens,
+      const created = sessionManager.createRoom({
+        playerId: parsed.data.playerId,
+        nickname: parsed.data.nickname,
+        settings: parsed.data.settings,
+        socketId: socket.id,
       });
-      scheduleGmBroadcast(session.roomCode, true);
-    });
 
-    socket.on('gm:start_game', (rawPayload: unknown, cb?: unknown) => {
-      if (!guardRate(socket)) return;
-      const parsed = GmRoomActionPayloadSchema.safeParse(rawPayload);
-      if (!parsed.success) {
-        safeAck(cb, { ok: false, errorAr: 'المدخلات غير صالحة.' });
-        return;
-      }
-      const session = sessionManager.verifyGmPin(parsed.data.roomCode, parsed.data.pin);
-      if (!session) {
-        safeAck(cb, { ok: false, errorAr: 'غير مصرح.' });
-        return;
-      }
-      sessionManager.startGame(session.roomCode);
-      emitAllTeamsInRoom(session.roomCode);
-      scheduleGmBroadcast(session.roomCode, true);
-      safeAck(cb, { ok: true });
-    });
-
-    socket.on('gm:settle_round', async (rawPayload: unknown, cb?: unknown) => {
-      if (!guardRate(socket)) return;
-      const parsed = GmRoomActionPayloadSchema.safeParse(rawPayload);
-      if (!parsed.success) {
-        safeAck(cb, { ok: false, errorAr: 'المدخلات غير صالحة.' });
-        return;
-      }
-      const session = sessionManager.verifyGmPin(parsed.data.roomCode, parsed.data.pin);
-      if (!session) {
-        safeAck(cb, { ok: false, errorAr: 'غير مصرح.' });
-        return;
-      }
-      await sessionManager.settleCurrentRound(session.roomCode, () => {
-        emitAllTeamsInRoom(session.roomCode);
-        scheduleGmBroadcast(session.roomCode, true);
+      socketContexts.set(socket.id, {
+        roomCode: created.session.roomCode,
+        playerId: created.player.playerId,
       });
-      emitAllTeamsInRoom(session.roomCode);
-      scheduleGmBroadcast(session.roomCode, true);
-      safeAck(cb, { ok: true });
+      syncSocketChannels(socket, created.session.roomCode, created.player.teamId);
+
+      const roomState = sessionManager.buildRoomStateForPlayer(
+        created.session,
+        created.player.playerId
+      );
+      safeAck(cb, { ok: true, roomCode: created.session.roomCode, roomState });
     });
 
-    socket.on('gm:next_round', (rawPayload: unknown, cb?: unknown) => {
+    socket.on('room:join', (rawPayload: unknown, cb?: unknown) => {
       if (!guardRate(socket)) return;
-      const parsed = GmRoomActionPayloadSchema.safeParse(rawPayload);
+      const parsed = JoinPublicRoomPayloadSchema.safeParse(rawPayload);
       if (!parsed.success) {
-        safeAck(cb, { ok: false, errorAr: 'المدخلات غير صالحة.' });
-        return;
-      }
-      const session = sessionManager.verifyGmPin(parsed.data.roomCode, parsed.data.pin);
-      if (!session) {
-        safeAck(cb, { ok: false, errorAr: 'غير مصرح.' });
-        return;
-      }
-      sessionManager.advanceFromResults(session.roomCode);
-      emitAllTeamsInRoom(session.roomCode);
-      scheduleGmBroadcast(session.roomCode, true);
-      safeAck(cb, { ok: true });
-    });
-
-    socket.on('player:join', (rawPayload: unknown, cb?: unknown) => {
-      if (!guardRate(socket)) return;
-      const parsed = JoinRoomPayloadSchema.safeParse(rawPayload);
-      if (!parsed.success) {
-        safeAck(cb, { ok: false, errorAr: 'بيانات الانضمام غير مكتملة أو غير صالحة.' });
+        safeAck(cb, { ok: false, errorAr: 'بيانات الدخول أو اسم اللاعب غير صالحة.' });
         return;
       }
 
-      const joined = sessionManager.joinTeam({
+      const prevCtx = socketContexts.get(socket.id);
+      if (
+        prevCtx &&
+        (prevCtx.roomCode !== parsed.data.roomCode.toUpperCase() ||
+          prevCtx.playerId !== parsed.data.playerId)
+      ) {
+        sessionManager.leaveRoom(prevCtx.roomCode, prevCtx.playerId);
+        socketContexts.delete(socket.id);
+      }
+
+      const joined = sessionManager.joinRoom({
         roomCode: parsed.data.roomCode,
-        teamId: parsed.data.teamId,
-        teamName: parsed.data.teamName,
-        role: parsed.data.role,
-        playerToken: parsed.data.playerToken,
+        playerId: parsed.data.playerId,
+        nickname: parsed.data.nickname,
         socketId: socket.id,
       });
 
@@ -279,77 +185,252 @@ export function registerSocketHandlers(
         return;
       }
 
-      // Leave previous team rooms if re-joining on same socket
-      for (const existingRoom of socket.rooms) {
-        if (existingRoom.startsWith('team:')) {
-          void socket.leave(existingRoom);
-        }
-      }
-
-      const roomKey = `team:${joined.session.roomCode}:${joined.team.state.teamId}`;
-      void socket.join(roomKey);
-
       socketContexts.set(socket.id, {
-        kind: 'player',
         roomCode: joined.session.roomCode,
-        teamId: joined.team.state.teamId,
-        role: joined.seat.role,
+        playerId: joined.player.playerId,
       });
+      syncSocketChannels(socket, joined.session.roomCode, joined.player.teamId);
 
-      const teamPayload = sessionManager.buildTeamPayload(
+      const roomState = sessionManager.buildRoomStateForPlayer(
         joined.session,
-        joined.team.state.teamId
+        joined.player.playerId
       );
-
-      safeAck(cb, {
-        ok: true,
-        roomCode: joined.session.roomCode,
-        teamId: joined.team.state.teamId,
-        role: joined.seat.role,
-        playerToken: joined.seat.playerToken,
-        teamState: teamPayload,
-      });
-
-      emitTeamState(joined.session.roomCode, joined.team.state.teamId);
-      scheduleGmBroadcast(joined.session.roomCode);
+      safeAck(cb, { ok: true, roomCode: joined.session.roomCode, roomState });
     });
 
-    socket.on('solo:switch_role', (rawPayload: unknown, cb?: unknown) => {
+    socket.on('room:quick_play', (rawPayload: unknown, cb?: unknown) => {
+      if (!guardRate(socket)) return;
+      const parsed = QuickPlayPayloadSchema.safeParse(rawPayload);
+      if (!parsed.success) {
+        safeAck(cb, { ok: false, errorAr: 'يرجى كتابة اسم لاعب صحيح (حرفان على الأقل).' });
+        return;
+      }
+
+      const prevCtx = socketContexts.get(socket.id);
+      if (prevCtx) {
+        sessionManager.leaveRoom(prevCtx.roomCode, prevCtx.playerId);
+        socketContexts.delete(socket.id);
+      }
+
+      const res = sessionManager.quickPlay({
+        playerId: parsed.data.playerId,
+        nickname: parsed.data.nickname,
+        socketId: socket.id,
+      });
+
+      socketContexts.set(socket.id, {
+        roomCode: res.session.roomCode,
+        playerId: res.player.playerId,
+      });
+      syncSocketChannels(socket, res.session.roomCode, res.player.teamId);
+
+      const roomState = sessionManager.buildRoomStateForPlayer(
+        res.session,
+        res.player.playerId
+      );
+      safeAck(cb, { ok: true, roomCode: res.session.roomCode, roomState });
+    });
+
+    socket.on('room:claim_seat', (rawPayload: unknown, cb?: unknown) => {
       if (!guardRate(socket)) return;
       const ctx = socketContexts.get(socket.id);
-      if (!ctx || ctx.kind !== 'player' || !ctx.teamId) {
-        safeAck(cb, { ok: false, errorAr: 'جلسة غير صالحة.' });
+      if (!ctx) {
+        safeAck(cb, { ok: false, errorAr: 'يجب الانضمام إلى جلسة أولاً.' });
         return;
       }
-      const roleCandidate = (rawPayload as { role?: unknown })?.role;
-      if (
-        typeof roleCandidate !== 'string' ||
-        !DEPARTMENT_ORDER.includes(roleCandidate as DepartmentRole)
-      ) {
-        safeAck(cb, { ok: false, errorAr: 'القسم غير صالح.' });
+      const parsed = ClaimSeatPayloadSchema.safeParse(rawPayload);
+      if (!parsed.success) {
+        safeAck(cb, { ok: false, errorAr: 'المقعد المطلوب غير صالح.' });
         return;
       }
-      const res = sessionManager.switchSoloRole(
+
+      const res = sessionManager.claimSeat(
         ctx.roomCode,
-        ctx.teamId,
-        socket.id,
-        roleCandidate as DepartmentRole
+        ctx.playerId,
+        parsed.data.teamId,
+        parsed.data.role
       );
       if (!res.ok) {
         safeAck(cb, { ok: false, errorAr: res.errorAr });
         return;
       }
-      ctx.role = res.seat.role;
-      safeAck(cb, { ok: true, role: res.seat.role, playerToken: res.seat.playerToken });
-      emitTeamState(ctx.roomCode, ctx.teamId);
-      scheduleGmBroadcast(ctx.roomCode);
+
+      syncSocketChannels(socket, res.session.roomCode, res.player.teamId);
+      safeAck(cb, { ok: true });
+    });
+
+    socket.on('room:update_settings', (rawPayload: unknown, cb?: unknown) => {
+      if (!guardRate(socket)) return;
+      const ctx = socketContexts.get(socket.id);
+      if (!ctx) {
+        safeAck(cb, { ok: false, errorAr: 'جلسة غير صالحة.' });
+        return;
+      }
+      const parsed = UpdateRoomSettingsPayloadSchema.safeParse(rawPayload);
+      if (!parsed.success) {
+        safeAck(cb, { ok: false, errorAr: 'إعدادات الجلسة غير صالحة.' });
+        return;
+      }
+      const res = sessionManager.updateSettings(
+        ctx.roomCode,
+        ctx.playerId,
+        parsed.data.settings
+      );
+      if (!res.ok) {
+        safeAck(cb, { ok: false, errorAr: res.errorAr });
+        return;
+      }
+      safeAck(cb, { ok: true });
+    });
+
+    socket.on('room:toggle_ready', (rawPayload: unknown, cb?: unknown) => {
+      if (!guardRate(socket)) return;
+      const ctx = socketContexts.get(socket.id);
+      if (!ctx) {
+        safeAck(cb, { ok: false, errorAr: 'جلسة غير صالحة.' });
+        return;
+      }
+      const parsed = ToggleReadyPayloadSchema.safeParse(rawPayload);
+      if (!parsed.success) {
+        safeAck(cb, { ok: false, errorAr: 'طلب الجاهزية غير صالح.' });
+        return;
+      }
+      const res = sessionManager.setReady(ctx.roomCode, ctx.playerId, parsed.data.ready);
+      if (!res.ok) {
+        safeAck(cb, { ok: false, errorAr: res.errorAr });
+        return;
+      }
+      safeAck(cb, { ok: true });
+    });
+
+    socket.on('room:kick', (rawPayload: unknown, cb?: unknown) => {
+      if (!guardRate(socket)) return;
+      const ctx = socketContexts.get(socket.id);
+      if (!ctx) {
+        safeAck(cb, { ok: false, errorAr: 'جلسة غير صالحة.' });
+        return;
+      }
+      const parsed = KickPlayerPayloadSchema.safeParse(rawPayload);
+      if (!parsed.success) {
+        safeAck(cb, { ok: false, errorAr: 'معرّف اللاعب غير صالح.' });
+        return;
+      }
+      const res = sessionManager.kickPlayer(
+        ctx.roomCode,
+        ctx.playerId,
+        parsed.data.targetPlayerId
+      );
+      if (!res.ok) {
+        safeAck(cb, { ok: false, errorAr: res.errorAr });
+        return;
+      }
+      safeAck(cb, { ok: true });
+    });
+
+    socket.on('room:shuffle_seats', (_rawPayload?: unknown, cb?: unknown) => {
+      if (!guardRate(socket)) return;
+      const ctx = socketContexts.get(socket.id);
+      if (!ctx) {
+        safeAck(cb, { ok: false, errorAr: 'جلسة غير صالحة.' });
+        return;
+      }
+      const res = sessionManager.shuffleSeats(ctx.roomCode, ctx.playerId);
+      if (!res.ok) {
+        safeAck(cb, { ok: false, errorAr: res.errorAr });
+        return;
+      }
+      safeAck(cb, { ok: true });
+    });
+
+    socket.on('room:transfer_host', (rawPayload: unknown, cb?: unknown) => {
+      if (!guardRate(socket)) return;
+      const ctx = socketContexts.get(socket.id);
+      if (!ctx) {
+        safeAck(cb, { ok: false, errorAr: 'جلسة غير صالحة.' });
+        return;
+      }
+      const parsed = TransferHostPayloadSchema.safeParse(rawPayload);
+      if (!parsed.success) {
+        safeAck(cb, { ok: false, errorAr: 'معرّف اللاعب المستهدف غير صالح.' });
+        return;
+      }
+      const res = sessionManager.transferHost(
+        ctx.roomCode,
+        ctx.playerId,
+        parsed.data.targetPlayerId
+      );
+      if (!res.ok) {
+        safeAck(cb, { ok: false, errorAr: res.errorAr });
+        return;
+      }
+      safeAck(cb, { ok: true });
+    });
+
+    socket.on('room:chat', (rawPayload: unknown, cb?: unknown) => {
+      if (!guardRate(socket)) return;
+      const ctx = socketContexts.get(socket.id);
+      if (!ctx) {
+        safeAck(cb, { ok: false, errorAr: 'يجب الانضمام إلى جلسة أولاً.' });
+        return;
+      }
+      const parsed = LobbyChatPayloadSchema.safeParse(rawPayload);
+      if (!parsed.success) {
+        safeAck(cb, { ok: false, errorAr: 'الرسالة قصيرة جداً أو تتجاوز الحد المسموح.' });
+        return;
+      }
+      const res = sessionManager.addChatMessage(ctx.roomCode, ctx.playerId, parsed.data.text);
+      if (!res.ok) {
+        safeAck(cb, { ok: false, errorAr: res.errorAr });
+        return;
+      }
+      safeAck(cb, { ok: true });
+    });
+
+    socket.on('room:start', (_rawPayload?: unknown, cb?: unknown) => {
+      if (!guardRate(socket)) return;
+      const ctx = socketContexts.get(socket.id);
+      if (!ctx) {
+        safeAck(cb, { ok: false, errorAr: 'جلسة غير صالحة.' });
+        return;
+      }
+      const res = sessionManager.startGame(ctx.roomCode, ctx.playerId);
+      if (!res.ok) {
+        safeAck(cb, { ok: false, errorAr: res.errorAr });
+        return;
+      }
+      safeAck(cb, { ok: true });
+    });
+
+    socket.on('room:play_again', (_rawPayload?: unknown, cb?: unknown) => {
+      if (!guardRate(socket)) return;
+      const ctx = socketContexts.get(socket.id);
+      if (!ctx) {
+        safeAck(cb, { ok: false, errorAr: 'جلسة غير صالحة.' });
+        return;
+      }
+      const res = sessionManager.playAgain(ctx.roomCode, ctx.playerId);
+      if (!res.ok) {
+        safeAck(cb, { ok: false, errorAr: res.errorAr });
+        return;
+      }
+      safeAck(cb, { ok: true });
+    });
+
+    socket.on('room:leave', (_rawPayload?: unknown, cb?: unknown) => {
+      const ctx = socketContexts.get(socket.id);
+      if (ctx) {
+        socketContexts.delete(socket.id);
+        leaveAllGameChannels(socket);
+        sessionManager.leaveRoom(ctx.roomCode, ctx.playerId);
+      }
+      safeAck(cb, { ok: true });
     });
 
     socket.on('draft:patch', (rawPayload: unknown, cb?: unknown) => {
       if (!guardRate(socket)) return;
       const ctx = socketContexts.get(socket.id);
-      if (!ctx || ctx.kind !== 'player' || !ctx.teamId || !ctx.role) {
-        safeAck(cb, { ok: false, errorAr: 'يجب الانضمام إلى فريق أولاً.' });
+      if (!ctx) {
+        safeAck(cb, { ok: false, errorAr: 'يجب الانضمام إلى جلسة أولاً.' });
         return;
       }
 
@@ -359,54 +440,34 @@ export function registerSocketHandlers(
         return;
       }
 
-      // Strict Role Isolation: reject patches attempting to target another department
-      if (parsed.data.role !== ctx.role) {
-        safeAck(cb, {
-          ok: false,
-          errorAr: 'غير مصرح بتعديل قرارات قسم آخر.',
-        });
-        return;
-      }
-
       const res = sessionManager.applyDepartmentPatch(
         ctx.roomCode,
-        ctx.teamId,
-        ctx.role,
+        ctx.playerId,
+        parsed.data.role,
         parsed.data.patch as Record<string, unknown>
       );
-
       if (!res.ok) {
         safeAck(cb, { ok: false, errorAr: res.errorAr });
         return;
       }
-
       safeAck(cb, { ok: true, changed: res.changed });
-      if (res.changed) {
-        emitTeamState(ctx.roomCode, ctx.teamId);
-        scheduleGmBroadcast(ctx.roomCode);
-      }
     });
 
     socket.on('draft:approve', (rawPayload: unknown, cb?: unknown) => {
       if (!guardRate(socket)) return;
       const ctx = socketContexts.get(socket.id);
-      if (!ctx || ctx.kind !== 'player' || !ctx.teamId || !ctx.role) {
-        safeAck(cb, { ok: false, errorAr: 'يجب الانضمام إلى فريق أولاً.' });
+      if (!ctx) {
+        safeAck(cb, { ok: false, errorAr: 'يجب الانضمام إلى جلسة أولاً.' });
         return;
       }
 
       const parsed = ToggleApprovalPayloadSchema.safeParse(rawPayload);
       if (!parsed.success) {
-        safeAck(cb, { ok: false, errorAr: 'طلب الاعتماد غير صالح.' });
+        safeAck(cb, { ok: false, errorAr: 'طلب الختم غير صالح.' });
         return;
       }
 
-      const res = sessionManager.setApproval(
-        ctx.roomCode,
-        ctx.teamId,
-        ctx.role,
-        parsed.data.approved
-      );
+      const res = sessionManager.setApproval(ctx.roomCode, ctx.playerId, parsed.data.approved);
       if (!res.ok) {
         safeAck(cb, {
           ok: false,
@@ -415,20 +476,34 @@ export function registerSocketHandlers(
         });
         return;
       }
-
       safeAck(cb, { ok: true });
-      emitTeamState(ctx.roomCode, ctx.teamId);
-      scheduleGmBroadcast(ctx.roomCode);
+    });
+
+    socket.on('team:emote', (rawPayload: unknown) => {
+      if (!guardRate(socket)) return;
+      const ctx = socketContexts.get(socket.id);
+      if (!ctx) return;
+      const session = sessionManager.getSession(ctx.roomCode);
+      const player = session?.players.get(ctx.playerId);
+      if (!session || !player || !player.teamId || !player.role) return;
+
+      const parsed = TeamEmotePayloadSchema.safeParse(rawPayload);
+      if (!parsed.success) return;
+
+      io.to(`team:${session.roomCode}:${player.teamId}`).emit('team:emote', {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        role: player.role,
+        nickname: player.nickname,
+        kind: parsed.data.kind,
+        textAr: parsed.data.textAr?.trim() ?? '',
+        timestamp: Date.now(),
+      });
     });
 
     socket.on('disconnect', () => {
       rateLimiter.remove(socket.id);
       socketContexts.delete(socket.id);
-      const affected = sessionManager.disconnectSocket(socket.id);
-      for (const item of affected) {
-        emitTeamState(item.roomCode, item.teamId);
-        scheduleGmBroadcast(item.roomCode);
-      }
+      sessionManager.handleDisconnect(socket.id);
     });
   });
 }

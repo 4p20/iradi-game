@@ -24,6 +24,7 @@ export default defineConfig({
       output: {
         manualChunks: {
           react: ['react', 'react-dom'],
+          three: ['three'],
           motion: ['framer-motion'],
           realtime: ['socket.io-client'],
           icons: ['lucide-react', 'qrcode.react'],

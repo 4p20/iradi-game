@@ -1,100 +1,65 @@
 import type {
-  ApprovalState,
-  DepartmentAward,
   DepartmentRole,
-  DraftPreviewResult,
   GamePhase,
-  LeaderboardEntry,
+  LobbyChatMessage,
+  RoomSettings,
   TeamState,
 } from '@iradi/shared';
 
-export interface PlayerSeat {
-  playerToken: string;
-  roomCode: string;
-  teamId: string;
-  role: DepartmentRole;
+export interface PlayerRecord {
+  playerId: string;
+  nickname: string;
   socketId: string | null;
+  joinedAt: number;
   lastSeenAt: number;
+  ready: boolean;
+  teamId: string | null;
+  role: DepartmentRole | null;
 }
 
 export interface TeamRecord {
   state: TeamState;
-  isSoloTest: boolean;
-  seats: Partial<Record<DepartmentRole, PlayerSeat>>;
+  humanSeats: Record<DepartmentRole, string | null>;
+  botRoles: Set<DepartmentRole>;
 }
 
-export interface AiStatusState {
-  configured: boolean;
-  connected: boolean;
-  lastCheckedAt: number | null;
-  lastLatencyMs: number | null;
-  lastSource: 'ollama' | 'fallback' | 'none';
-  messageAr: string;
-}
-
-export interface GameSession {
+export interface RoomSession {
   roomCode: string;
-  pin: string;
+  settings: RoomSettings;
   phase: GamePhase;
   round: number;
+  phaseEndsAt: number | null;
+  hostPlayerId: string;
+  scenarioSeed: string;
+  featuredSlot: string | null;
   createdAt: number;
   updatedAt: number;
-  aiDirectorUrl: string;
-  aiStatus: AiStatusState;
   breakingNews: string[];
-  teams: Record<string, TeamRecord>;
+  chatMessages: LobbyChatMessage[];
+  players: Map<string, PlayerRecord>;
+  teams: Map<string, TeamRecord>;
+  settling: boolean;
 }
 
-export interface TeamRoomPayload {
+export interface SerializedTeamRecord {
+  state: TeamState;
+  humanSeats: Record<DepartmentRole, string | null>;
+  botRoles: DepartmentRole[];
+}
+
+export interface SerializedRoomSession {
   roomCode: string;
+  settings: RoomSettings;
   phase: GamePhase;
   round: number;
-  totalRounds: number;
-  team: TeamState;
-  preview: DraftPreviewResult;
-  isSoloTest: boolean;
-  breakingHeadlineAr: string;
-  connectedRoles: Record<DepartmentRole, boolean>;
-}
-
-export interface GmTeamSummary {
-  teamId: string;
-  teamName: string;
-  isSoloTest: boolean;
-  round: number;
-  cashSar: number;
-  debtBalanceSar: number;
-  reputation: number;
-  approvals: ApprovalState;
-  connectedRoles: Record<DepartmentRole, boolean>;
-  canApprove: boolean;
-  blockingErrorCount: number;
-  blockingErrorCodes: string[];
-  lastActualMarginPct: number | null;
-  score: number;
-}
-
-export interface GmRoomPayload {
-  roomCode: string;
-  phase: GamePhase;
-  round: number;
-  totalRounds: number;
-  aiDirectorUrl: string;
-  aiStatus: AiStatusState;
+  phaseEndsAt: number | null;
+  hostPlayerId: string;
+  scenarioSeed?: string;
+  featuredSlot?: string | null;
+  createdAt: number;
+  updatedAt: number;
   breakingNews: string[];
-  teams: GmTeamSummary[];
-  leaderboard: LeaderboardEntry[];
-  departmentAwards: DepartmentAward[];
-  serverStats: {
-    activeSockets: number;
-    heapUsedMb: number;
-  };
-}
-
-export interface AiConnectionTestResult {
-  connected: boolean;
-  latencyMs: number | null;
-  models: string[];
-  hasIradiModel: boolean;
-  messageAr: string;
+  chatMessages?: LobbyChatMessage[];
+  players: PlayerRecord[];
+  teams: Record<string, SerializedTeamRecord>;
 }

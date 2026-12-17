@@ -3,79 +3,118 @@
 @tailwind utilities;
 
 @layer base {
+  :root,
+  html {
+    color-scheme: only light;
+  }
+
   html,
   body {
-    background-color: #09090b;
-    color: #f4f4f5;
-    font-family: 'IBM Plex Sans Arabic', system-ui, sans-serif;
+    background-color: #ece4d5;
+    color: #1c1917;
+    font-family: 'Cairo', system-ui, sans-serif;
+    letter-spacing: 0;
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: contain;
   }
 
-  * {
-    border-color: rgba(255, 255, 255, 0.08);
+  h1,
+  h2,
+  h3,
+  h4,
+  button,
+  input,
+  textarea,
+  select {
+    letter-spacing: 0;
   }
 }
 
-.iradi-canvas {
-  position: relative;
-  min-height: 100dvh;
-  background-color: #09090b;
-  background-image: radial-gradient(
-    ellipse 75% 42% at 50% 0%,
-    rgba(226, 183, 91, 0.06) 0%,
-    rgba(226, 183, 91, 0.015) 45%,
-    transparent 75%
+.desk-blotter {
+  background-color: #ece4d5;
+  background-image: radial-gradient(rgba(92, 58, 33, 0.06) 1px, transparent 0);
+  background-size: 18px 18px;
+}
+
+.oak-lip {
+  background: linear-gradient(180deg, #8b5a2b 0%, #6b4223 55%, #4a2c16 100%);
+  border-top: 2px solid #1c1917;
+  border-bottom: 3px solid #1c1917;
+  box-shadow: 0 3px 0 rgba(28, 25, 23, 0.25);
+}
+
+.paper-card {
+  background-color: #fffdf7;
+  border: 2px solid #1c1917;
+  box-shadow: 3px 3px 0px #1c1917;
+}
+
+.paper-card-soft {
+  background-color: #faf5e8;
+  border: 2px solid #1c1917;
+  box-shadow: 2px 2px 0px #1c1917;
+}
+
+.manila-folder {
+  background-color: #f3e7ce;
+  border: 2px solid #1c1917;
+  box-shadow: 4px 4px 0px #1c1917;
+}
+
+.newsprint-sheet {
+  background-color: #f5efe2;
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(28, 25, 23, 0.025) 0px,
+    rgba(28, 25, 23, 0.025) 1px,
+    transparent 1px,
+    transparent 24px
   );
+  border: 2px solid #1c1917;
+  box-shadow: 4px 4px 0px #1c1917;
 }
 
-.iradi-grain {
-  pointer-events: none;
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  opacity: 0.025;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+.sticky-note {
+  background-color: #fef08a;
+  border: 2px solid #1c1917;
+  box-shadow: 3px 3px 0px #1c1917;
 }
 
-.iradi-surface {
-  background-color: #111114;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+.stamp-press {
+  transition: transform 90ms ease, box-shadow 90ms ease, background-color 140ms ease;
 }
 
-.iradi-surface-elevated {
-  background-color: #18181b;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+.stamp-press:active:not(:disabled) {
+  transform: translate(2px, 3px);
+  box-shadow: 0px 0px 0px #1c1917;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-@keyframes iradi-ripple-gold {
+@keyframes iradi-ink-pulse {
   0% {
-    box-shadow: 0 0 0 1px rgba(226, 183, 91, 0.9), 0 0 18px rgba(226, 183, 91, 0.28);
+    box-shadow: 0 0 0 3px #f59e0b, 3px 3px 0px #1c1917;
   }
   100% {
-    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    box-shadow: 3px 3px 0px #1c1917;
   }
 }
 
-@keyframes iradi-ripple-crimson {
+@keyframes iradi-red-pulse {
   0% {
-    box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.9), 0 0 18px rgba(239, 68, 68, 0.28);
+    box-shadow: 0 0 0 3px #b91c1c, 3px 3px 0px #1c1917;
   }
   100% {
-    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    box-shadow: 3px 3px 0px #1c1917;
   }
 }
 
 .ripple-pulse-gold {
-  animation: iradi-ripple-gold 500ms cubic-bezier(0.22, 1, 0.36, 1) 1;
+  animation: iradi-ink-pulse 520ms cubic-bezier(0.22, 1, 0.36, 1) 1;
 }
 
 .ripple-pulse-crimson {
-  animation: iradi-ripple-crimson 500ms cubic-bezier(0.22, 1, 0.36, 1) 1;
+  animation: iradi-red-pulse 520ms cubic-bezier(0.22, 1, 0.36, 1) 1;
 }

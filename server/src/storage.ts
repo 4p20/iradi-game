@@ -1,45 +1,94 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { DEPARTMENT_ORDER } from '@iradi/shared';
-import type { GameSession } from './types.js';
+import type { RoomSession, SerializedRoomSession, SerializedTeamRecord, TeamRecord } from './types.js';
 
-interface PersistedSnapshot {
-  version: 1;
+interface PersistedSnapshotV2 {
+  version: 2;
   savedAt: number;
-  sessions: GameSession[];
+  sessions: SerializedRoomSession[];
 }
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function sanitizeSessionsForDisk(sessions: Map<string, GameSession>): GameSession[] {
-  const output: GameSession[] = [];
+function serializeSessionsForDisk(sessions: Map<string, RoomSession>): SerializedRoomSession[] {
+  const output: SerializedRoomSession[] = [];
   for (const session of sessions.values()) {
-    const clonedTeams: GameSession['teams'] = {};
-    for (const [teamId, teamRecord] of Object.entries(session.teams)) {
-      const sanitizedSeats: typeof teamRecord.seats = {};
-      for (const role of DEPARTMENT_ORDER) {
-        const seat = teamRecord.seats[role];
-        if (seat) {
-          sanitizedSeats[role] = {
-            ...seat,
-            socketId: null,
-          };
-        }
-      }
-      clonedTeams[teamId] = {
-        ...teamRecord,
-        seats: sanitizedSeats,
+    const serializedTeams: Record<string, SerializedTeamRecord> = {};
+    for (const [teamId, team] of session.teams.entries()) {
+      serializedTeams[teamId] = {
+        state: team.state,
+        humanSeats: { ...team.humanSeats },
+        botRoles: Array.from(team.botRoles),
       };
     }
 
+    const sanitizedPlayers = Array.from(session.players.values()).map((p) => ({
+      ...p,
+      socketId: null,
+    }));
+
     output.push({
-      ...session,
-      teams: clonedTeams,
+      roomCode: session.roomCode,
+      settings: { ...session.settings },
+      phase: session.phase,
+      round: session.round,
+      phaseEndsAt: session.phaseEndsAt,
+      hostPlayerId: session.hostPlayerId,
+      scenarioSeed: session.scenarioSeed,
+      featuredSlot: session.featuredSlot,
+      createdAt: session.createdAt,
+      updatedAt: session.updatedAt,
+      breakingNews: [...session.breakingNews],
+      chatMessages: [...session.chatMessages],
+      players: sanitizedPlayers,
+      teams: serializedTeams,
     });
   }
   return output;
+}
+
+function hydrateSessionFromDisk(raw: SerializedRoomSession): RoomSession {
+  const players = new Map(
+    raw.players.map((p) => [
+      p.playerId,
+      {
+        ...p,
+        socketId: null,
+      },
+    ])
+  );
+
+  const teams = new Map<string, TeamRecord>();
+  for (const [teamId, rec] of Object.entries(raw.teams)) {
+    teams.set(teamId, {
+      state: rec.state,
+      humanSeats: { ...rec.humanSeats },
+      botRoles: new Set(rec.botRoles),
+    });
+  }
+
+  return {
+    roomCode: raw.roomCode,
+    settings: {
+      ...raw.settings,
+      eventIntensity: raw.settings.eventIntensity ?? 'normal',
+    },
+    phase: raw.phase,
+    round: raw.round,
+    phaseEndsAt: raw.phaseEndsAt,
+    hostPlayerId: raw.hostPlayerId,
+    scenarioSeed: raw.scenarioSeed || raw.roomCode,
+    featuredSlot: raw.featuredSlot ?? null,
+    createdAt: raw.createdAt,
+    updatedAt: raw.updatedAt,
+    breakingNews: raw.breakingNews,
+    chatMessages: Array.isArray(raw.chatMessages) ? raw.chatMessages : [],
+    players,
+    teams,
+    settling: false,
+  };
 }
 
 /**
@@ -51,7 +100,7 @@ export class SnapshotStore {
   private dirty = false;
   private writeChain: Promise<void> = Promise.resolve();
   private timer: NodeJS.Timeout | null = null;
-  private sessionsProvider: (() => Map<string, GameSession>) | null = null;
+  private sessionsProvider: (() => Map<string, RoomSession>) | null = null;
 
   constructor(filePath = path.resolve(process.cwd(), 'data', 'state.json')) {
     this.filePath = filePath;
@@ -69,7 +118,7 @@ export class SnapshotStore {
     return this.dirty;
   }
 
-  attachProvider(provider: () => Map<string, GameSession>): void {
+  attachProvider(provider: () => Map<string, RoomSession>): void {
     this.sessionsProvider = provider;
   }
 
@@ -90,15 +139,15 @@ export class SnapshotStore {
     }
   }
 
-  async load(): Promise<Map<string, GameSession>> {
-    const map = new Map<string, GameSession>();
+  async load(): Promise<Map<string, RoomSession>> {
+    const map = new Map<string, RoomSession>();
     try {
       const raw = await fs.readFile(this.filePath, 'utf8');
-      const parsed = JSON.parse(raw) as Partial<PersistedSnapshot>;
-      if (parsed && parsed.version === 1 && Array.isArray(parsed.sessions)) {
-        for (const session of parsed.sessions) {
-          if (session && typeof session.roomCode === 'string') {
-            map.set(session.roomCode, session);
+      const parsed = JSON.parse(raw) as Partial<PersistedSnapshotV2>;
+      if (parsed && parsed.version === 2 && Array.isArray(parsed.sessions)) {
+        for (const item of parsed.sessions) {
+          if (item && typeof item.roomCode === 'string' && Array.isArray(item.players)) {
+            map.set(item.roomCode, hydrateSessionFromDisk(item));
           }
         }
       }
@@ -111,11 +160,11 @@ export class SnapshotStore {
     return map;
   }
 
-  async save(sessions: Map<string, GameSession>): Promise<void> {
-    const payload: PersistedSnapshot = {
-      version: 1,
+  async save(sessions: Map<string, RoomSession>): Promise<void> {
+    const payload: PersistedSnapshotV2 = {
+      version: 2,
       savedAt: Date.now(),
-      sessions: sanitizeSessionsForDisk(sessions),
+      sessions: serializeSessionsForDisk(sessions),
     };
     const serialized = JSON.stringify(payload);
     this.dirty = false;

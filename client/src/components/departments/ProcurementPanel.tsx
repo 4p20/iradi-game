@@ -8,7 +8,7 @@ import {
   type TeamState,
 } from '@iradi/shared';
 import { PackageCheck, Percent } from 'lucide-react';
-import { DEPT_META, formatPct, formatSar, formatUnits } from '../../lib/format';
+import { DEPT_META, formatNumeric, formatPct, formatSar, formatUnits } from '../../lib/format';
 import { RollingNumber } from '../ui/RollingNumber';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { TactileSlider } from '../ui/TactileSlider';
@@ -39,56 +39,98 @@ export function ProcurementPanel({
 
   return (
     <div className="space-y-4">
-      <div className={`iradi-surface rounded-2xl p-4 ${pulseClass}`}>
+      <div className={`paper-card rounded-2xl p-4 ${pulseClass}`}>
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <span className={`h-2.5 w-2.5 rounded-full ${DEPT_META.procurement.dotClass}`} />
+            <span
+              className="h-3 w-3 shrink-0 rounded-full border-2 border-[#1C1917]"
+              style={{ backgroundColor: DEPT_META.procurement.accentHex }}
+            />
             <div>
-              <h2 className="text-sm font-bold text-zinc-100">المشتريات والتوريد والتعاقد</h2>
-              <p className="text-[11px] text-zinc-400">
+              <h2 className="font-display text-sm font-bold tracking-normal text-[#1C1917]">
+                المشتريات والتوريد والتعاقد
+              </h2>
+              <p className="font-sans text-[11px] font-medium tracking-normal text-[#57534E]">
                 الموازنة بين السعر وزمن الوصول وخصومات الحجم وشروط الدفع والتسليم
               </p>
             </div>
           </div>
-          <PackageCheck size={18} strokeWidth={1.6} className="text-violet-400" />
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl border-2 border-[#1C1917] bg-[#FDF6E3] text-[#B8860B]">
+            <PackageCheck size={18} strokeWidth={2.2} />
+          </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/[0.07] pt-3">
-          <div>
-            <div className="text-[10px] text-zinc-400">إجمالي الطلبية</div>
+        <div className="mt-3.5 grid grid-cols-3 gap-2 border-t-2 border-dashed border-[#1C1917]/20 pt-3">
+          <div className="rounded-lg bg-[#FAF5E8] p-2">
+            <div className="font-sans text-[10px] font-bold tracking-normal text-[#57534E]">
+              إجمالي الطلبية
+            </div>
             <div
-              className={`mt-0.5 text-xs font-semibold ${
-                totalOrdered > MAX_ORDER_UNITS_PER_ROUND ? 'text-red-400' : 'text-zinc-100'
+              className={`mt-0.5 text-xs font-bold ${
+                totalOrdered > MAX_ORDER_UNITS_PER_ROUND ? 'text-[#B91C1C]' : 'text-[#1C1917]'
               }`}
             >
               <RollingNumber value={totalOrdered} formatter={formatUnits} />
             </div>
           </div>
-          <div>
-            <div className="text-[10px] text-zinc-400">تكلفة القسم</div>
-            <div className="mt-0.5 text-xs font-semibold text-zinc-100">
+          <div className="rounded-lg bg-[#FAF5E8] p-2">
+            <div className="font-sans text-[10px] font-bold tracking-normal text-[#57534E]">
+              تكلفة القسم
+            </div>
+            <div className="mt-0.5 text-xs font-bold text-[#1C1917]">
               <RollingNumber value={procCost} formatter={formatSar} />
             </div>
           </div>
-          <div>
-            <div className="text-[10px] text-zinc-400">خصومات الموردين</div>
-            <div className="mt-0.5 text-xs font-semibold text-emerald-400">
-              <RollingNumber
-                value={discounts.totalSar}
-                formatter={(v) => `${formatSar(v)} (${formatPct(discounts.effectivePct)})`}
-              />
+          <div className="rounded-lg bg-[#FAF5E8] p-2">
+            <div className="font-sans text-[10px] font-bold tracking-normal text-[#57534E]">
+              خصم الموردين
+            </div>
+            <div className="mt-0.5 text-xs font-bold text-[#15803D]">
+              <RollingNumber value={discounts.totalSar} formatter={formatSar} />
             </div>
           </div>
         </div>
       </div>
 
       {/* Multi-Sourcing Sliders */}
-      <section className="iradi-surface space-y-4 rounded-2xl p-4">
-        <div className="flex items-center justify-between border-b border-white/[0.07] pb-2.5">
-          <h3 className="text-xs font-bold text-zinc-200">توزيع الموردين (مضاعفات 100 وحدة)</h3>
-          <span className="font-mono text-[11px] tabular-nums text-zinc-400">
-            الحد: {formatUnits(MAX_ORDER_UNITS_PER_ROUND)}
+      <section className="paper-card space-y-4 rounded-2xl p-4">
+        <div className="flex items-center justify-between border-b-2 border-[#1C1917]/15 pb-2.5">
+          <h3 className="font-display text-xs font-bold tracking-normal text-[#1C1917]">
+            توزيع الموردين (مضاعفات 100 وحدة)
+          </h3>
+          <span className="rounded-md border border-[#1C1917] bg-[#FDF6E3] px-2 py-0.5 font-sans text-[11px] font-bold tracking-normal text-[#78350F]">
+            الحد:{' '}
+            <span dir="ltr" className="font-mono tabular-nums">
+              {formatNumeric(MAX_ORDER_UNITS_PER_ROUND)}
+            </span>
           </span>
+        </div>
+
+        {/* 15,000 unit order progress bar */}
+        <div className="rounded-xl border border-[#1C1917]/20 bg-[#FAF5E8] p-2.5">
+          <div className="flex items-center justify-between font-sans text-[11px] font-bold tracking-normal">
+            <span className="text-[#57534E]">سقف الطلبات في هذه الجولة</span>
+            <span
+              dir="ltr"
+              className={`font-mono tabular-nums ${
+                totalOrdered > MAX_ORDER_UNITS_PER_ROUND ? 'text-[#B91C1C]' : 'text-[#1C1917]'
+              }`}
+            >
+              {formatNumeric(totalOrdered)} / {formatNumeric(MAX_ORDER_UNITS_PER_ROUND)}
+            </span>
+          </div>
+          <div className="mt-1.5 h-2.5 overflow-hidden rounded-full border border-[#1C1917] bg-[#E5D7BF]">
+            <div
+              className={`h-full transition-all duration-150 ${
+                totalOrdered > MAX_ORDER_UNITS_PER_ROUND
+                  ? 'bg-[#DC2626]'
+                  : totalOrdered >= MAX_ORDER_UNITS_PER_ROUND * 0.85
+                    ? 'bg-[#D97706]'
+                    : 'bg-[#1B5E3A]'
+              }`}
+              style={{ width: `${Math.min(100, (totalOrdered / MAX_ORDER_UNITS_PER_ROUND) * 100)}%` }}
+            />
+          </div>
         </div>
 
         <TactileSlider
@@ -130,49 +172,60 @@ export function ProcurementPanel({
           hint="يغطي فجوات المخزون الفورية دون انتظار شحن بحري وبأقل تلف (0.8%)."
         />
 
-        <div className="flex items-center justify-between rounded-xl border border-white/[0.07] bg-[#09090B]/70 px-3.5 py-2.5 text-xs">
-          <span className="flex items-center gap-1.5 text-zinc-300">
-            <Percent size={14} strokeWidth={1.6} className="text-emerald-400" />
-            <span>خصم الكمية + الدفع + العقد:</span>
+        <div className="flex items-center justify-between rounded-xl border-2 border-[#1C1917]/25 bg-[#E6F2EC] px-3.5 py-2.5">
+          <span className="flex items-center gap-1.5 font-sans text-xs font-bold tracking-normal text-[#14532D]">
+            <Percent size={15} strokeWidth={2.2} />
+            <span>خصم الكمية والدفع والعقد</span>
           </span>
-          <span className="font-mono font-semibold text-emerald-400">
-            {formatSar(discounts.totalSar)}
+          <span className="inline-flex items-baseline gap-1 font-bold text-[#15803D]">
+            <span dir="ltr" className="font-mono text-xs tabular-nums">
+              {formatNumeric(discounts.totalSar)}
+            </span>
+            <span className="font-sans text-[11px] font-bold tracking-normal">ر.س</span>
+            <span dir="ltr" className="font-mono text-[11px] tabular-nums">
+              ({formatPct(discounts.effectivePct)})
+            </span>
           </span>
         </div>
       </section>
 
       {/* Payment Terms, Contract, Incoterms & Inspection */}
-      <section className="iradi-surface space-y-4 rounded-2xl p-4">
+      <section className="paper-card space-y-4 rounded-2xl p-4">
         <SegmentedControl
           label="شروط الدفع للموردين"
           value={draft.paymentTerms}
           onChange={(val) => onPatch({ paymentTerms: val })}
           onTick={onTick}
           options={[
-            { value: 'prepaid', label: 'دفع فوري (Prepaid)', sublabel: 'خصم إضافي 2.5%' },
-            { value: 'net60', label: 'آجل Net-60', sublabel: 'يُدفع الجولة القادمة' },
+            { value: 'prepaid', label: 'دفع فوري', sublabel: 'خصم إضافي 2.5%' },
+            { value: 'net60', label: 'دفع آجل 60 يوم', sublabel: 'يُدفع الجولة القادمة' },
           ]}
         />
 
-        <div className="rounded-xl border border-white/[0.07] bg-[#09090B]/60 p-3">
+        <div className="rounded-xl border-2 border-[#1C1917]/25 bg-[#FAF5E8] p-3">
           <div className="mb-1.5 flex items-center justify-between text-xs">
-            <span className="text-zinc-400">استهلاك سقف الآجل Net-60 (1,500,000 ر.س)</span>
+            <span className="font-sans font-bold tracking-normal text-[#57534E]">
+              استهلاك سقف الآجل (1,500,000 ر.س)
+            </span>
             <span
-              className={`font-mono font-semibold tabular-nums ${
+              className={`inline-flex items-baseline gap-1 font-bold ${
                 preview.projectedNet60PayablesSar > MAX_SUPPLIER_NET60_CAP
-                  ? 'text-red-400'
-                  : 'text-zinc-200'
+                  ? 'text-[#B91C1C]'
+                  : 'text-[#1C1917]'
               }`}
             >
-              {formatSar(preview.projectedNet60PayablesSar)}
+              <span dir="ltr" className="font-mono tabular-nums">
+                {formatNumeric(preview.projectedNet60PayablesSar)}
+              </span>
+              <span className="font-sans text-[11px] font-bold tracking-normal">ر.س</span>
             </span>
           </div>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-800">
+          <div className="h-3 w-full overflow-hidden rounded-full border-2 border-[#1C1917] bg-[#E8D7B4]">
             <div
-              className={`h-full rounded-full transition-all ${
+              className={`h-full transition-all ${
                 preview.projectedNet60PayablesSar > MAX_SUPPLIER_NET60_CAP
-                  ? 'bg-red-500'
-                  : 'bg-violet-400'
+                  ? 'bg-[#B91C1C]'
+                  : 'bg-[#B8860B]'
               }`}
               style={{ width: `${net60Pct}%` }}
             />
@@ -189,7 +242,7 @@ export function ProcurementPanel({
           onChange={(val) => onPatch({ contractType: val })}
           onTick={onTick}
           options={[
-            { value: 'spot', label: 'شراء فوري (Spot)', sublabel: 'مرونة كاملة' },
+            { value: 'spot', label: 'شراء فوري', sublabel: 'مرونة كاملة' },
             {
               value: 'framework',
               label: 'عقد إطاري 3 جولات',
@@ -199,18 +252,18 @@ export function ProcurementPanel({
         />
 
         <SegmentedControl
-          label="شروط التسليم الدولية (Incoterms)"
+          label="شروط التسليم الدولية"
           value={draft.incoterms}
           onChange={(val) => onPatch({ incoterms: val })}
           onTick={onTick}
           options={[
-            { value: 'FOB', label: 'FOB (ميناء الشحن)', sublabel: 'الشحن على سلاسل الإمداد' },
-            { value: 'CIF', label: 'CIF (شامل البحري)', sublabel: 'الشحن البحري على المشتريات' },
+            { value: 'FOB', label: 'تسليم ميناء الشحن', sublabel: 'الشحن على سلاسل الإمداد' },
+            { value: 'CIF', label: 'شامل الشحن البحري', sublabel: 'الشحن البحري على المشتريات' },
           ]}
         />
 
         <ToggleSwitch
-          label="فحص الجودة قبل الشحن (Pre-Shipment Inspection)"
+          label="فحص الجودة قبل الشحن"
           description="يكلف 18,000 ر.س + 3 ر.س/وحدة، ويخفض عيوب التصنيع الواردة بنسبة 65%."
           checked={draft.preShipmentInspection}
           onChange={(v) => onPatch({ preShipmentInspection: v })}

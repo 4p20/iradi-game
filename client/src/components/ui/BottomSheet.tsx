@@ -20,28 +20,34 @@ export function BottomSheet({ open, onClose, title, subtitle, children }: Bottom
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-black/75 backdrop-blur-sm"
+            className="fixed inset-0 bg-[#1C1917]/55"
           />
           <motion.div
-            initial={{ y: '100%', opacity: 0.6 }}
+            initial={{ y: '100%', opacity: 0.7 }}
             animate={{ y: 0, opacity: 1 }}
-            exit={{ y: '100%', opacity: 0.6 }}
+            exit={{ y: '100%', opacity: 0.7 }}
             transition={{ type: 'spring', stiffness: 380, damping: 34 }}
-            className="relative z-10 max-h-[86dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border border-white/[0.1] bg-[#111114] p-5 shadow-2xl sm:rounded-2xl"
+            className="relative z-10 max-h-[88dvh] w-full max-w-xl overflow-y-auto rounded-t-2xl border-2 border-[#1C1917] bg-[#FBF6EB] p-5 shadow-[6px_6px_0px_#1C1917] sm:rounded-2xl"
           >
-            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-zinc-700 sm:hidden" />
-            <div className="mb-4 flex items-start justify-between gap-3 border-b border-white/[0.07] pb-3">
+            {/* Manila folder top tab strip */}
+            <div className="-mx-5 -mt-5 mb-4 flex items-center justify-between gap-3 border-b-2 border-[#1C1917] bg-[#E8D7B4] px-5 py-3.5">
               <div>
-                <h3 className="text-base font-semibold text-zinc-100">{title}</h3>
-                {subtitle ? <p className="mt-0.5 text-xs text-zinc-400">{subtitle}</p> : null}
+                <h3 className="font-display text-base font-bold tracking-normal text-[#1C1917]">
+                  {title}
+                </h3>
+                {subtitle ? (
+                  <p className="mt-0.5 font-sans text-xs font-medium tracking-normal text-[#57534E]">
+                    {subtitle}
+                  </p>
+                ) : null}
               </div>
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="إغلاق"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[#18181B] text-zinc-400 hover:text-zinc-100"
+                className="stamp-press flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border-2 border-[#1C1917] bg-[#FFFDF7] text-[#1C1917] shadow-[2px_2px_0px_#1C1917]"
               >
-                <X size={18} strokeWidth={1.6} />
+                <X size={18} strokeWidth={2.2} />
               </button>
             </div>
             {children}

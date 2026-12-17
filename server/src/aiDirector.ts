@@ -1,15 +1,14 @@
 import {
   AiDirectorResponseSchema,
   type AiDirectorResponse,
+  type EventIntensity,
   type RoundSettlementReport,
   type TeamState,
   clampAiModifiers,
-  generateFallbackDirectorResponse,
+  generateRandomRoundScenario,
 } from '@iradi/shared';
-import type { AiConnectionTestResult } from './types.js';
 
 const AI_CHAT_TIMEOUT_MS = 12_000;
-const AI_TEST_TIMEOUT_MS = 5_000;
 
 class ConcurrencyQueue {
   private readonly maxConcurrent: number;
@@ -37,72 +36,10 @@ class ConcurrencyQueue {
   }
 }
 
-const colabQueue = new ConcurrencyQueue(2);
+const aiQueue = new ConcurrencyQueue(2);
 
 function normalizeBaseUrl(rawUrl: string): string {
   return rawUrl.trim().replace(/\/+$/, '');
-}
-
-export async function testAiConnection(rawBaseUrl: string): Promise<AiConnectionTestResult> {
-  const baseUrl = normalizeBaseUrl(rawBaseUrl);
-  if (!baseUrl) {
-    return {
-      connected: false,
-      latencyMs: null,
-      models: [],
-      hasIradiModel: false,
-      messageAr: 'لم يتم إدخال رابط Colab Ollama. يعمل النظام حالياً بالمحرك البديل التلقائي.',
-    };
-  }
-
-  const startedAt = Date.now();
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), AI_TEST_TIMEOUT_MS);
-
-  try {
-    const res = await fetch(`${baseUrl}/api/tags`, {
-      method: 'GET',
-      signal: controller.signal,
-    });
-    const latencyMs = Date.now() - startedAt;
-
-    if (!res.ok) {
-      return {
-        connected: false,
-        latencyMs,
-        models: [],
-        hasIradiModel: false,
-        messageAr: `تعذر الاتصال بالخادم (HTTP ${res.status}). سيتم استخدام الموجه البديل تلقائياً.`,
-      };
-    }
-
-    const body = (await res.json()) as { models?: Array<{ name?: string }> };
-    const models = Array.isArray(body.models)
-      ? body.models.map((m) => String(m.name ?? '')).filter(Boolean)
-      : [];
-    const hasIradiModel = models.some((m) => m.startsWith('iradi-director'));
-
-    return {
-      connected: true,
-      latencyMs,
-      models,
-      hasIradiModel,
-      messageAr: hasIradiModel
-        ? `تم الاتصال بنجاح بنموذج iradi-director خلال ${latencyMs} مللي ثانية.`
-        : `تم الاتصال بـ Ollama (${latencyMs} مللي ثانية) لكن نموذج iradi-director غير موجود بعد.`,
-    };
-  } catch (err) {
-    const message = (err as Error).name === 'AbortError' ? 'انتهت مهلة الاتصال (5 ثوانٍ)' : (err as Error).message;
-    return {
-      connected: false,
-      latencyMs: null,
-      models: [],
-      hasIradiModel: false,
-      messageAr: `فشل الاتصال بـ AI Director (${message}). يعمل الموجه البديل بسلاسة.`,
-    };
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 const SYSTEM_PROMPT = `You are the Arabic Dynamic Economy Director for "إيرادي | IRADI", a Saudi enterprise supply chain & financial simulation.
@@ -130,11 +67,13 @@ export async function evaluateTeamEconomy(
   rawBaseUrl: string,
   teamState: TeamState,
   lastReport: RoundSettlementReport | null,
-  roomCode: string
+  roomCode: string,
+  scenarioSeed = roomCode,
+  eventIntensity: EventIntensity = 'normal'
 ): Promise<AiDirectorResponse> {
   const baseUrl = normalizeBaseUrl(rawBaseUrl);
   if (!baseUrl) {
-    return generateFallbackDirectorResponse(teamState, lastReport, roomCode);
+    return generateRandomRoundScenario(teamState, lastReport, scenarioSeed, eventIntensity);
   }
 
   const compactSnapshot = {
@@ -161,7 +100,7 @@ export async function evaluateTeamEconomy(
       : null,
   };
 
-  return colabQueue.run(async () => {
+  return aiQueue.run(async () => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), AI_CHAT_TIMEOUT_MS);
 
@@ -186,7 +125,7 @@ export async function evaluateTeamEconomy(
 
       if (!res.ok) {
         console.warn(`[IRADI AI] HTTP ${res.status} for team ${teamState.teamId}; using fallback.`);
-        return generateFallbackDirectorResponse(teamState, lastReport, roomCode);
+        return generateRandomRoundScenario(teamState, lastReport, scenarioSeed, eventIntensity);
       }
 
       const data = (await res.json()) as { message?: { content?: string }; response?: string };
@@ -196,7 +135,7 @@ export async function evaluateTeamEconomy(
 
       if (!parsed.success) {
         console.warn(`[IRADI AI] Invalid schema for team ${teamState.teamId}; using fallback.`);
-        return generateFallbackDirectorResponse(teamState, lastReport, roomCode);
+        return generateRandomRoundScenario(teamState, lastReport, scenarioSeed, eventIntensity);
       }
 
       return {
@@ -210,7 +149,7 @@ export async function evaluateTeamEconomy(
       console.warn(
         `[IRADI AI] Fallback triggered for team ${teamState.teamId}: ${(err as Error).message}`
       );
-      return generateFallbackDirectorResponse(teamState, lastReport, roomCode);
+      return generateRandomRoundScenario(teamState, lastReport, scenarioSeed, eventIntensity);
     } finally {
       clearTimeout(timer);
     }

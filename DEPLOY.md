@@ -12,8 +12,8 @@
 2. سجّل الدخول إلى [render.com](https://render.com) عبر GitHub، ثم اختر **New + → Blueprint** وحدد المستودع.
 3. سيقرأ Render ملف `render.yaml` تلقائياً ويبني المشروع خلال دقيقتين ويعطيك رابط HTTPS دائم مثل:
    `https://iradi-game.onrender.com`
-   - شاشة المراقب: `https://iradi-game.onrender.com/gm`
-   - شاشة اللاعبين: `https://iradi-game.onrender.com/`
+   - صفحة اللوبيات العامة واللعب المباشر: `https://iradi-game.onrender.com/`
+   - رابط الانضمام المباشر لأي غرفة: `https://iradi-game.onrender.com/room/ROOMCODE`
 
 ### إبقاء السيرفر مستيقظاً 24/7 مجاناً
 خطة Render المجانية تدخل السكون بعد 15 دقيقة دون زيارات؛ لمنع السكون تماماً أثناء الدوام أو الورش:
